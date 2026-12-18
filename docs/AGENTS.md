@@ -18,7 +18,7 @@
 ## 文档与 GitHub 同步约定
 
 - 本文件位于 `docs/AGENTS.md`。现有及后续新增的项目文档均放在 `docs/`，包括使用说明、更新指南、测试记录及版本说明。文档之间使用相对链接。
-- 本地目录名为 `pc-build-learning`。Git 远端 `origin` 使用用户提供的 `git@github.com:jzn2202/pc-bulid-learning.git`，保留远端的 `bulid` 拼写。始终使用 SSH 推送，分支为 `main`。
+- 本地目录和 GitHub 仓库均名为 `pc-build-learning`。Git 远端 `origin` 使用 `git@github.com:jzn2202/pc-build-learning.git`。始终使用 SSH 推送，分支为 `main`。
 - 正式可用版本完成前只在本地提交，初始化、各开发阶段和教学样板均不推送。正式可用版本完成并通过交付复核后，首次执行 `git push -u origin main`。
 - 首次发布后，每完成一次项目更新，核对变更、运行相应检查并提交，执行一次 `git push origin main`。同一更新的中间步骤不分次推送。核对远端分支与本地提交一致，失败时保留本地提交并说明情况。
 - 发布前检查待推送内容，排除本地运行库、个人记录、备份、导出、密钥和无权发布的素材。若远端出现独立提交，先核对并保留远端变更，不强制覆盖。
