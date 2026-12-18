@@ -1,0 +1,38 @@
+# Project instructions and publishing policy: docs/AGENTS.md
+/.venv/
+/venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+node_modules/
+
+# Local runtime state, backups and personal exports
+/database/
+/backups/
+/exports/
+/logs/
+*.log
+*.sqlite
+*.sqlite3
+*.db
+*-wal
+*-shm
+*-journal
+
+# Local credentials and editor settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+/.idea/
+/.vscode/
+Thumbs.db
+Desktop.ini
+.DS_Store
