@@ -18,17 +18,17 @@ import {
   empty,
 } from './shared.js'
 
-export function courses() {
-  return (
-    heading('系统课程', '按顺序完成快速入门，或直接跳到需要的知识点。') +
-    `<section class="panel box">
-    <div class="itemhero">${art(0)}<div><small>快速入门 · 第 1 课</small><h2>CPU 的核心、线程、频率与性能</h2></div></div>
-    ${state.sections.map((s, i) => row('lesson/' + i, '0' + (i + 1) + '　' + s.title, 'book-open', i === progress().section && state.records.progress ? '上次阅读位置' : '')).join('')}
-    ${row('bench', '课后任务 · 为旧主板选择 CPU', 'wrench')}
-    ${row('quiz', '章节自测', 'clipboard-check')}
-    </section><p class="muted">当前开放第 1 课。其他配件的选购要点可在硬件百科查看。</p>`
-  )
-}
+import {
+  goals,
+  reading,
+  sectionKey,
+  questionFor,
+  questionBox,
+  noteEditor,
+  readerNav,
+  summary,
+} from './course.js'
+
 function diagram(parallel = true) {
   return `<div class="diagram"><div class="section"><b>4 个核心 · 8 份工作</b><button id="mode" class="btn soft">${parallel ? '改为串行' : '改为并行'}</button></div>${Array.from({ length: 4 }, (_, i) => `<div class="lane">核心 ${i + 1} ${Array.from({ length: 8 }, (_, j) => `<i class="${parallel ? (j < 2 ? 'on' : '') : i === 0 ? 'on' : ''}">${parallel ? (j < 2 ? i * 2 + j + 1 : '') : i === 0 ? j + 1 : ''}</i>`).join('')}</div>`).join('')}<p>${parallel ? '并行 · 工作可独立进行，理想情况下需要 2 轮。' : '串行 · 每份工作依赖上一份结果，需要 8 轮。'}</p></div>`
 }
@@ -45,15 +45,17 @@ export function lesson(i) {
   )
   const chart = `<div class="diagram"><b>Cinebench R23 多核 · 分数越高越好</b><div class="bar">7600 <i style="width:62%"></i>14,344</div><div class="bar">7700 <i style="width:80%"></i>18,373</div><small>TechSpot · 默认设置，未开启 PBO</small></div>`
   return `<div class="heading"><div><small>快速入门　/　第 1 课　/　第 ${i + 1} 节，共 4 节</small><h1>${sec.title}</h1></div>${link('bench', icon('wrench') + '装机工作台', 'btn soft')}</div>
-   <div class="split"><article class="panel box article">
+   <div class="split"><article class="panel box article"><div class="outcome">${icon('graduation-cap', 18)}<span><b>本节目标　</b>${goals[i]}</span></div>
      ${i === 2 ? html.replace('</table>', '</table>' + chart) : html}${i === 0 ? diagram() : i === 3 ? platform() : ''}
+
+     <div class="mark-section"><button id="complete" class="btn soft">${reading(i)?.completed ? '已完成 · 取消标记' : '标记本节读完'}</button>
+       <small>阅读与测验分别计入进度</small></div>
+     <section class="checkpoint" id="check" aria-live="polite">${questionBox(i)}</section>
      <div class="section foot">${link(i ? 'lesson/' + (i - 1) : 'courses', icon('chevron-left') + (i ? '上一节' : '目录'))}
      ${link(i === 3 ? 'bench' : 'lesson/' + (i + 1), (i === 3 ? '开始选件' : '下一节') + icon('arrow-right'), 'btn primary')}</div>
     </article><div class="side">
-      <section class="panel box"><h2>本课目录</h2>${state.sections.map((s, j) => link('lesson/' + j, '0' + (j + 1) + '　' + s.title, 'chapter ' + (j === i ? 'current' : ''))).join('')}
-       <button id="complete" class="btn soft full">${icon('circle-check')}${progress().completed ? '已完成 · 取消标记' : '标记本课完成'}</button>
-       ${link('quiz', '去做章节自测' + icon('arrow-right', 16), 'more chapter')}</section>
-      ${notes()}</div></div>`
+      <section class="panel box" id="readerNav">${readerNav(i)}</section>
+      ${noteEditor(i)}</div></div>`
 }
 function notes() {
   return `<section class="panel box"><h2>${icon('sticky-note')}本课笔记</h2><textarea id="notes" aria-label="本课笔记" maxlength="6000" rows="5" placeholder="记下选购思路或疑问…">${esc(state.records.note?.value)}</textarea><div class="section"><small id="saved">${state.records.note ? '已保存' : '输入后自动保存'}</small><button id="saveNote" class="more">立即保存</button></div></section>`
@@ -61,20 +63,31 @@ function notes() {
 export function studyBindings(key, i) {
   const notes = $('#notes'),
     label = $('#saved')
-  let timer,
+  const isSection = key === 'lesson'
+  const noteKey = isSection ? sectionKey(i) : 'note'
+  const slug = isSection ? state.sections[i].id : ''
+  let pendingNote,
+    timer,
     scrollTimer,
     track,
     active = true
-  const saveNote = async () => {
+  const persistNote = async () => {
     const text = notes.value
     label.textContent = '保存中…'
     try {
-      await write('note', 'notes/cpu', { text })
+      await write(noteKey, 'notes/cpu' + (isSection ? '/' + slug : ''), {
+        text,
+      })
       if (notes.value === text) label.textContent = '已保存'
     } catch (e) {
       label.textContent = '保存失败'
       toast(e.message, true)
     }
+  }
+  const saveNote = () => {
+    clearTimeout(timer)
+    timer = null
+    pendingNote = persistNote()
   }
   if (notes) {
     notes.oninput = () => {
@@ -82,10 +95,7 @@ export function studyBindings(key, i) {
       clearTimeout(timer)
       timer = setTimeout(saveNote, 500)
     }
-    $('#saveNote').onclick = () => {
-      clearTimeout(timer)
-      saveNote()
-    }
+    $('#saveNote').onclick = saveNote
   }
   if (key === 'lesson') {
     let parallel = true
@@ -108,41 +118,78 @@ export function studyBindings(key, i) {
           $('#point').textContent = tips[n]
         }),
     )
-    const save = (completed = progress().completed) =>
-      write('progress', 'progress/cpu', {
-        section: i,
-        completed,
+    const panel = $('#check')
+    let eventId = crypto.randomUUID()
+    panel.onclick = async (e) => {
+      if (e.target.closest('#retry')) {
+        eventId = crypto.randomUUID()
+        panel.innerHTML = questionBox(i, true)
+        return
+      }
+      const answer = e.target.closest('[data-answer]')
+      if (!answer) return
+      const opts = [...panel.querySelectorAll('[data-answer]')]
+      opts.forEach((el) => (el.disabled = true))
+      try {
+        await respond(questionFor(i), Number(answer.dataset.answer), eventId)
+        if (!active) return
+        panel.innerHTML = questionBox(i)
+        $('#readerNav').innerHTML = readerNav(i)
+      } catch (e) {
+        opts.forEach((el) => (el.disabled = false))
+        toast(e.message, true)
+      }
+    }
+    let isRead = !!reading(i)?.completed
+    const save = () =>
+      write('progress', 'reading/cpu/' + slug, {
+        completed: isRead,
         offset: Math.max(0, Math.round(window.scrollY)),
       })
     track = () => {
       clearTimeout(scrollTimer)
-      scrollTimer = setTimeout(
-        () => save().catch((e) => toast(e.message, true)),
-        350,
-      )
+      scrollTimer = setTimeout(() => {
+        scrollTimer = null
+        save().catch((e) => toast(e.message, true))
+      }, 350)
     }
-    $('#complete').onclick = async () => {
+    const mark = $('#complete')
+    mark.onclick = async () => {
       clearTimeout(scrollTimer)
-      const completed = !progress().completed
-      await save(completed)
-      if (!$('#complete')) return
-      $('#complete').innerHTML =
-        icon('circle-check') +
-        (completed ? '已完成 · 取消标记' : '标记本课完成')
-      window.dispatchEvent(new Event('refreshnav'))
+      scrollTimer = null
+      mark.disabled = true
+      isRead = !isRead
+      try {
+        await save()
+        if (!active) return
+        mark.textContent = isRead ? '已完成 · 取消标记' : '标记本节读完'
+        $('#readerNav').innerHTML = readerNav(i)
+      } catch (e) {
+        isRead = !isRead
+        toast(e.message, true)
+      } finally {
+        mark.disabled = false
+      }
     }
-    if (progress().section === i) window.scrollTo(0, progress().offset)
+    const focus = location.hash.split('/')[2]
+    if (focus === 'check') panel.scrollIntoView({ block: 'start' })
+    else if (focus === 'note') notes.focus()
+    else window.scrollTo(0, reading(i)?.offset || 0)
     save().catch((e) => toast(e.message, true))
     window.addEventListener('scroll', track)
+    track.flush = () => save().catch((e) => toast(e.message, true))
   }
   const clear = () => {
-    if (!active) return
+    if (!active) return pendingNote
     active = false
-    clearTimeout(timer)
     clearTimeout(scrollTimer)
-    if (notes && notes.value !== (state.records.note?.value || '')) saveNote()
-    if (track) window.removeEventListener('scroll', track)
+    if (timer) saveNote()
+    if (track) {
+      window.removeEventListener('scroll', track)
+      if (scrollTimer) track.flush()
+    }
     window.removeEventListener('pagehide', clear)
+    return pendingNote
   }
   window.addEventListener('pagehide', clear)
   return clear
@@ -176,6 +223,15 @@ export function quiz(i) {
     ${link('mine', '查看历史与错题', 'more chapter')}</section></div>`
   )
 }
+async function respond(question, choice, event_id) {
+  const result = await api('attempts', 'POST', { question, choice, event_id })
+  state.events.unshift({
+    ...result,
+    kind: 'quiz',
+    created: new Date().toISOString().slice(0, 19),
+  })
+  return result
+}
 export function bindQuiz(i) {
   const q = state.questions[i]
   const opts = Array.from(document.querySelectorAll('.option'))
@@ -185,16 +241,7 @@ export function bindQuiz(i) {
       (el.onclick = async () => {
         opts.forEach((o) => (o.disabled = true))
         try {
-          const result = await api('attempts', 'POST', {
-            question: i,
-            choice,
-            event_id,
-          })
-          state.events.unshift({
-            ...result,
-            kind: 'quiz',
-            created: new Date().toISOString().slice(0, 19),
-          })
+          const result = await respond(i, choice, event_id)
           if (!el.isConnected) return
           opts[q.answer].classList.add('good')
           if (!result.correct) el.classList.add('wrong')
@@ -217,9 +264,13 @@ export function mine() {
   const a = attempts(),
     b = builds()
   return (
-    heading('我的学习', '在这台电脑上保存的学习记录与教学方案。') +
+    heading(
+      '我的学习',
+      '在这台电脑上保存的学习记录与教学方案。',
+      link('courses/notes', '查看分节笔记', 'btn soft'),
+    ) +
     `<div class="split"><div class="stack">
-    <section class="panel box"><h2>快速入门</h2>${row('lesson/' + progress().section, 'CPU 的核心、线程、频率与性能', 'book-open', progress().completed ? '已标记完成' : state.records.progress ? '继续阅读 · 第 ' + (progress().section + 1) + ' 节' : '还未开始')}
+    <section class="panel box"><h2>快速入门</h2>${row('lesson/' + progress().section, 'CPU 的核心、线程、频率与性能', 'book-open', '已完成 ' + summary().done + ' / ' + summary().total + ' 个任务点')}
     ${row(mistakes().length ? 'quiz/' + mistakes()[0] : 'quiz', mistakes().length ? '复习错题' : '章节测验', 'clipboard-check', `累计答对 ${a.filter((x) => x.correct).length} / ${a.length} 次 · ${mistakes().length} 道待复习`)}</section>
     <section class="panel box"><h2>我的方案</h2>${b.map((v, i) => row('saved/' + v.id, v.name, 'pc-case', when(v.created) + ' · 教学快照 ' + (b.length - i))).join('') || empty('暂无方案，先去工作台完成一次选配。')}${link('bench', '打开装机工作台', 'more')}</section>
     <section class="panel box"><h2>测验历史</h2>${a.map((v, i) => row('quiz/' + v.question, v.title, v.correct ? 'circle-check' : 'circle-x', (a.slice(i + 1).some((x) => x.question === v.question) ? '复练' : '首次') + ' · ' + when(v.created) + ' · ' + (v.correct ? '正确' : '错误') + ' · ' + v.selected)).join('') || empty('暂无答题记录')}</section></div>

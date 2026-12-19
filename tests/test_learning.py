@@ -59,6 +59,30 @@ class LearningTests(unittest.TestCase):
             self.assertEqual([x["status"] for x in r["checks"]], [socket, firmware])
             self.assertEqual(r["passed"], firmware == "pass")
 
+    def test_reading_and_existing_progress(self):
+        client = self.client
+        def put(path, **data):
+            return client.put('/api/v1/'+path, headers=self.headers, json=data)
+
+        put('progress/cpu', base_revision=0, section=2, offset=187, completed=True).raise_for_status()
+        put('notes/cpu', base_revision=0, text='原有的整课笔记').raise_for_status()
+        put('notes/cpu/clock', base_revision=0, text='第二节笔记').raise_for_status()
+        put('reading/cpu/clock', base_revision=1, offset=25, completed=False).raise_for_status()
+        self.assertEqual(put('progress/cpu', base_revision=2, section=1, offset=0,
+                             completed=True).status_code, 409)
+        self.assertEqual(put('reading/cpu/clock', base_revision=1, offset=0,
+                             completed=True).status_code, 409)
+        self.assertEqual(put('notes/cpu/other', base_revision=0, text='错误章节').status_code, 422)
+        self.client = self.boot()
+        records = self.state()['records']
+        self.assertEqual(records['note']['value'], '原有的整课笔记')
+        self.assertEqual(records['note-clock']['value'], '第二节笔记')
+        p = records['progress']['value']
+        self.assertFalse(p['completed'])
+        self.assertTrue(p['readings']['platform']['completed'])
+        self.assertEqual(p['readings']['benchmark']['offset'], 187)
+        self.assertEqual(p['readings']['clock'], {'offset':25, 'completed':False})
+
     def test_attempt_retries_and_wrong_index(self):
         data = {"event_id": "test-choice", "question": 0, "choice": 0}
         post = lambda: self.client.post("/api/v1/attempts", headers=self.headers, json=data)

@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 import json
 import os
 import secrets
@@ -35,6 +35,15 @@ class Progress(Record):
     completed: bool
 
 
+class Reading(Record):
+    offset: int = Field(ge=0, le=200000)
+    completed: bool
+
+
+SectionId = Literal["cores", "clock", "benchmark", "platform"]
+SECTION_IDS = get_args(SectionId)
+
+
 class Edit(Record):
     draft: Draft
 
@@ -56,7 +65,7 @@ def lesson():
     sections = []
     for part in (CONTENT / "cpu.md").read_text("utf8").split("\n## "):
         title, _, body = part.removeprefix("## ").partition("\n")
-        sections.append(dict(title=title.strip(), html=md.render(body)))
+        sections.append(dict(id=SECTION_IDS[len(sections)], title=title.strip(), html=md.render(body)))
     return sections
 
 
@@ -93,7 +102,7 @@ def create_app(folder: Path, instance=None, port=8765):
     @api.get("/health")
     def health():
         return dict(ready=True, instance_id=instance, pid=os.getpid(), schema_version=version,
-                    data_generation=generation, app_version="0.2.0")
+                    data_generation=generation, app_version="0.2.1")
 
     @api.get("/state")
     def state():
@@ -120,6 +129,13 @@ def create_app(folder: Path, instance=None, port=8765):
                               (kind,)).fetchone()
             if obj.base_revision != (prev["revision"] if prev else 0):
                 raise HTTPException(409, "另一页面已保存更改。请复制当前输入，再刷新对照。")
+            if callable(value):
+                value = value(json.loads(prev["value"]) if prev else {})
+            elif kind == "progress" and prev:
+                # An older open tab cannot silently replace detailed chapter progress.
+                previous = json.loads(prev["value"])
+                if "readings" in previous and "readings" not in value:
+                    raise HTTPException(409, "课程已更新，请刷新页面后继续。")
             rev = obj.base_revision + 1
             db.execute("""INSERT INTO records(kind,key,value,revision) VALUES(?,'cpu',?,?)
                           ON CONFLICT(kind,key) DO UPDATE SET value=excluded.value,
@@ -134,6 +150,27 @@ def create_app(folder: Path, instance=None, port=8765):
     @api.put("/notes/cpu")
     def note(obj: Note):
         return update("note", obj, obj.text)
+
+    @api.put("/notes/cpu/{section_id}")
+    def section_note(section_id: SectionId, obj: Note):
+        return update("note-" + section_id, obj, obj.text)
+
+    @api.put("/reading/cpu/{section_id}")
+    def reading(section_id: SectionId, obj: Reading):
+        def merge(previous):
+            readings = previous.get("readings", {})
+            # Preserve the previous whole-lesson reading mark and last scroll position.
+            if "readings" not in previous:
+                for i, slug in enumerate(SECTION_IDS):
+                    if previous.get("completed") or previous.get("section") == i:
+                        readings[slug] = dict(completed=previous.get("completed", False),
+                                              offset=previous.get("offset", 0) if previous.get("section") == i else 0)
+            readings[section_id] = dict(offset=obj.offset, completed=obj.completed)
+            return dict(section=SECTION_IDS.index(section_id),
+                          offset=obj.offset, readings=readings,
+                          completed=all(readings.get(s, {}).get("completed") for s in SECTION_IDS))
+
+        return update("progress", obj, merge)
 
     @api.put("/progress/cpu")
     def progress(obj: Progress):

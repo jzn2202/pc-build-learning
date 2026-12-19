@@ -1,3 +1,4 @@
+import { summary } from './course.js'
 import {
   icon,
   art,
@@ -54,7 +55,7 @@ export function home() {
    </section>
   </div>
   <div class="section spaced"><h2>学习任务</h2>${link('mine', '我的学习' + icon('chevron-right', 15), 'more')}</div>
-  <section class="panel">${row('lesson/' + progress().section, 'CPU 的核心、线程、频率与性能', 'book-open', progress().completed ? '已标记完成' : '快速入门 · 第 1 课')}${row(mistakes().length ? 'quiz/' + mistakes()[0] : 'quiz', '今日复习', 'history', mistakes().length ? mistakes().length + ' 道错题待复习' : '暂无待复习错题，可进入测验中心自测')}</section>`
+  <section class="panel">${row('courses', 'CPU 的核心、线程、频率与性能', 'book-open', '已完成 ' + summary().done + ' / ' + summary().total + ' 个任务点')}${row(mistakes().length ? 'quiz/' + mistakes()[0] : 'quiz', '今日复习', 'history', mistakes().length ? mistakes().length + ' 道错题待复习' : '暂无待复习错题，可进入测验中心自测')}</section>`
 }
 
 export function wiki(i) {

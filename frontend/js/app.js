@@ -3,9 +3,7 @@ import {
   api,
   state,
   icon,
-  link,
   routes,
-  progress,
   hardware,
   tools,
   row,
@@ -15,14 +13,8 @@ import {
   empty,
 } from './shared.js'
 import { home, grid, topics, wiki } from './home.js'
-import {
-  courses,
-  lesson,
-  studyBindings,
-  mine,
-  quiz,
-  bindQuiz,
-} from './learning.js'
+import { courses, bindCourse } from './course.js'
+import { lesson, studyBindings, mine, quiz, bindQuiz } from './learning.js'
 import { bench, bindBench, snapshot, calc, bindCalc } from './work.js'
 
 const themes = [
@@ -155,8 +147,12 @@ function settings() {
     <h3>AI 学习助手 · 未启用</h3><p>当前课程、测验与检查均在本机运行，无需密钥。</p></section>`
   )
 }
-function render() {
-  cleanup?.()
+let renderId = 0
+async function render() {
+  const id = ++renderId
+  const pending = cleanup?.()
+  if (pending) await pending
+  if (id !== renderId) return
   cleanup = null
   $('#modal').close()
   let [key, val] = location.hash.slice(1).split('/')
@@ -204,10 +200,14 @@ function render() {
   menu(false)
   document.title =
     active === 'home' ? '装机配置学习' : routes[active][0] + ' · 装机配置学习'
-  $('#main').innerHTML = pages[key](i)
+  const tab = ['tasks', 'resources', 'notes', 'records'].includes(val)
+    ? val
+    : ''
+  $('#main').innerHTML = pages[key](key === 'courses' ? tab : i)
   $('#main').focus({ preventScroll: true })
   window.scrollTo(0, 0)
   theme(state.theme)
+  if (key === 'courses') bindCourse()
   if (key === 'lesson' || key === 'mine') cleanup = studyBindings(key, i)
   if (key === 'quiz') bindQuiz(i)
   if (key === 'bench') cleanup = bindBench()
@@ -217,7 +217,7 @@ async function init() {
   try {
     Object.assign(state, await api('state'))
     history.scrollRestoration = 'manual'
-    render()
+    await render()
   } catch (e) {
     $('#main').innerHTML =
       '<h2>暂时无法打开页面</h2><p></p><button class="btn">重新加载</button>'

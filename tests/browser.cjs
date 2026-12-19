@@ -60,18 +60,45 @@ async function test() {
     }
     await page.goto(url)
     await has('认识八大配件')
-    await snap('home')
+    await click('nav a[href="#courses"]')
+    await has('0%')
+    await click('a[href="#courses/tasks"]')
+    await click('[data-filter=todo]')
+    assert.equal(await page.locator('#taskrows a').count(), 9)
+    await click('a[href="#courses/resources"]')
+    await has('原始资料')
+    await click('nav a[href="#home"]')
     await click('.hero a')
     await click('#mode')
     await has('需要 8 轮')
     await click('#complete')
     await has('取消标记')
+    await click('[data-answer="0"]')
+    await has('待复习')
+    await has('不可以，同一核心上的线程会共享部分执行资源')
+    await click('#readerNav a[href="#courses/tasks"]')
+    await has('已答 · 待复习')
+    await click('[data-filter=todo]')
+    assert.equal(await page.locator('#taskrows a').count(), 7)
+    await click('[data-filter=all]')
+    await click('a[href="#lesson/0/check"]')
+    await click('#retry')
+    await click('[data-answer="2"]')
+    await has('回答正确')
+    await click('#readerNav a[href="#courses"]')
+    await has('22%')
+    await snap('courses')
+    await click('main a[href="#lesson/0"]')
+    await page.fill('#notes', '切换前的分节笔记')
+    await click('main a[href="#courses/notes"]')
+    await has('切换前的分节笔记')
     await click('nav a[href="#home"]')
     await Promise.all([
       page.waitForResponse('**/settings'),
       click('header [data-theme-choice=dark]'),
     ])
-    await snap('dark')
+    await click('nav a[href="#courses"]')
+    await snap('courses-dark')
     await click('#search')
     await page.fill('#query', 'BIOS')
     await page.press('#query', 'ArrowDown')
@@ -114,12 +141,17 @@ async function test() {
     await has('方案 1')
     await has('首次')
     await has('复练')
+    assert.equal(await page.locator('#notes').inputValue(), '')
+    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
+    await has('已完成 4 / 9')
+    await click('a[href="#courses/notes"]')
+    await has('先核对插槽，再看主板支持表中的最低 BIOS 版本。')
+    await click('a[href="#lesson/3/note"]')
     assert.equal(
       await page.locator('#notes').inputValue(),
       '先核对插槽，再看主板支持表中的最低 BIOS 版本。',
     )
-    assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
-    await has('已标记完成')
+    await click('nav a[href="#mine"]')
     const saved = await page
       .locator('a[href^="#saved/"]')
       .first()
@@ -139,7 +171,6 @@ async function test() {
       '教学塔式风冷',
       '教学中塔机箱',
     ])
-    await snap('bench')
     await click('nav a[href="#home"]')
     await click('header [data-theme-choice=light]')
     for (const width of [1440, 768, 390]) {
@@ -147,6 +178,11 @@ async function test() {
       for (const target of [
         'home',
         'courses',
+        'courses/tasks',
+        'courses/resources',
+        'courses/notes',
+        'courses/records',
+        'lesson/0/check',
         'lesson/0',
         'lesson/2',
         'lesson/3',
@@ -168,11 +204,35 @@ async function test() {
           () => document.documentElement.scrollWidth - innerWidth,
         )
         if (extra > 0) errors.push({ width, target, extra })
-        if (width === 390 && target === 'home') await snap('mobile')
-        if (width === 768 && target === 'bench') await snap('tablet')
-        if (width === 1440 && target === 'lesson/2') await snap('lesson')
+        if (target === 'courses') {
+          assert.ok(
+            await page
+              .locator('.meter')
+              .evaluate(
+                (el) =>
+                  el.clientHeight <=
+                  Math.ceil(parseFloat(getComputedStyle(el).lineHeight)),
+              ),
+          )
+        }
+        if (width === 390 && target === 'courses') await snap('courses-mobile')
+        if (width === 1440 && target === 'lesson/2') await snap('reading')
       }
     }
+    for (const i of [1, 2, 3]) {
+      await page.goto(url2 + '#lesson/' + i)
+      await click('#complete')
+      await has('取消标记')
+      if (i === 1) continue
+      await click('[data-answer="' + (i === 2 ? 1 : 0) + '"]')
+      await has('回答正确')
+    }
+    await click('#readerNav a[href="#courses/tasks"]')
+    await has('100%')
+    await click('[data-filter=todo]')
+    await has('本课任务均已完成。')
+    await click('a[href="#courses/records"]')
+    await has('已答 2 次，最近正确')
     await click('#hamburger')
     await click('nav a[href="#tools"]')
     await click('main a[href="#tool/0"]')
