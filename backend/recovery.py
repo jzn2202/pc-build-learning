@@ -14,7 +14,7 @@ from .catalog import DATA, Catalog, current, canonical
 from .domain import Draft
 from .curriculum import COURSES, CONTENT
 
-APP_VERSION = "0.3.1"
+APP_VERSION = "0.3.2"
 TABLES = ("settings", "records", "events", "lab_imports", "lab_builds")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -150,7 +150,7 @@ class Recovery:
         if not isinstance(meta, dict) or meta.get("resources") != resources(legacy):
             raise ValueError("备份清单或课程、教学包版本不匹配，请核对原始程序文件。")
         if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
-                or meta["app"] not in ("0.3.0", APP_VERSION)):
+                or meta["app"] not in ("0.3.0", "0.3.1", APP_VERSION)):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:

@@ -1,4 +1,12 @@
 import {
+  controls,
+  readLayout,
+  comparison,
+  previewChange,
+  applyParts,
+  historyActions,
+} from './layout.js'
+import {
   $,
   course,
   coursePath,
@@ -38,19 +46,21 @@ function summary(report) {
   )
   const others = checks.filter((c) => !issues.includes(c))
   const row = (c) =>
-    `<div class="verdict ${c.status}"><b>${esc(c.title)}<span>${titles[c.status]}</span></b><p>${esc(c.reason)}</p><small>${esc(c.rule)} · ${esc(c.sources.map((k) => (k === 'manual' ? '教学规格表' : k)).join(' / ') || '教学题面')}</small></div>`
+    `<div class="verdict ${c.status}"><b>${esc(c.title)}<span>${titles[c.status]}</span></b><p>${esc(c.reason)}</p><small>${esc(c.rule)} ${c.lesson ? link('lesson/' + c.lesson, '回到知识点', 'more') : ''} · ${esc(c.sources.map((k) => (k === 'manual' ? '教学规格表' : k)).join(' / ') || '教学题面')}</small></div>`
   return `<section class="panel box">
  <h2>${price.missing.length ? '已知小计' : '整机费用'}</h2>
  <div class="cost">${money(price.fen)}</div>
  <small>${esc(report.date)} · 教学报价</small>
  ${price.missing.length ? `<p class="lab-warn">缺价：${esc(price.missing.join('、'))}</p>` : `<p>${esc(checks.find((c) => c.rule === 'D14.budget').reason)}</p>`}
+ ${price.reused?.length ? `<small>复用　${esc(price.reused.join('、'))}</small>` : ''}
+ ${price.pending != null && (price.pending !== price.fen || price.net !== price.fen) ? `<small>待付 ${money(price.pending)} · 净支出 ${money(price.net)}</small>` : ''}
  <details><summary>费用明细 · ${price.lines.length} 笔</summary>
  ${price.lines.map((q) => `<div class="row"><span class="grow">${q.models.length > 1 ? '套餐 · ' : ''}${esc(q.models.join(' + '))}<small>${esc(q.day)} · ${esc(q.id)}</small></span>${money(q.fen)}</div>`).join('')}</details></section>
  <section class="panel box"><h2>选配检查</h2>
  <p>${issues.length ? '有 ' + issues.length + ' 项需要处理' : '已检查项未发现冲突'}</p>
  ${issues.map(row).join('')}
  <details><summary>通过或不适用 · ${others.length} 项</summary>${others.map(row).join('')}</details>
- <small class="limits">只检查列出的项目，未验证通道共享、实际性能、噪声及全部安装条件。结果仅供练习。</small>
+ <small class="limits">仅按本题已列条件判断。模拟负载和分数只供练习，请勿作为采购依据。</small>
  ${link(state.current === 'cpu' ? 'lesson/3' : coursePath(), state.current === 'cpu' ? '回看插槽与固件 ' : '返回本课 ' + icon('arrow-right', 15), 'more chapter')}</section>`
 }
 
@@ -109,9 +119,10 @@ export async function bindLab() {
   }
   <div class="split"><div class="stack">
   <section class="panel box"><div class="section"><h2>${esc(name)}</h2><button id="resetLab" class="more">重置本题</button></div>
-  <p>${esc(goal)}</p><small>虚构型号 · BIOS V3 · 标准风冷布局 · 单屏 HDMI 直连</small>
+  <p>${esc(goal)}</p><small>虚构型号 · R1 教学手册 · 默认 BIOS V3 与单屏 HDMI</small>
   <div class="lab-options"><label>整机预算（元）<input id="labBudget" ${task ? 'disabled' : ''} type="number" required min="0" max="9999999" value="${draft.budget}"></label>
   <label><input type="checkbox" id="labKits" ${task ? 'disabled' : ''} ${draft.kits ? 'checked' : ''}>优先采用更低的套餐价</label></div>
+  ${task ? '' : controls(draft, items, fields)}
   ${(task ? [exercise.id, ...kinds.filter((k) => k !== exercise.id)] : kinds)
     .map(
       (k, i) =>
@@ -126,15 +137,16 @@ export async function bindLab() {
           )}</select><button data-info="${k}" class="more">规格</button></div>`,
     )
     .join('')}
-  <div class="lab-search" ${task ? 'hidden' : ''}><button class="btn soft" id="findParts" disabled>${icon('search', 16)}查找组合</button><small>可锁定配件，按总价比较方案。刷新前请保存需要回看的方案。</small></div></section>
+  <div class="lab-search" ${task ? 'hidden' : ''}><button class="btn soft" id="findParts" disabled>${icon('search', 16)}查找组合</button><button class="btn" id="trialButton" disabled>试换配件</button><small>可锁定配件，按总价比较方案。刷新前请保存需要回看的方案。</small></div></section>
   <section class="panel box"><h2>${task ? '本课实践记录' : '整机方案记录'}</h2><div id="labSaved"></div></section></div>
   <div class="side" id="labReport" aria-live="polite"></div></div>`
     const box = $('#labReport'),
       save = $('#saveLab'),
       find = $('#findParts')
+    const trial = $('#trialButton')
     async function calculate() {
       const req = ++revision
-      save.disabled = find.disabled = true
+      save.disabled = find.disabled = trial.disabled = true
       if (!$('#labBudget').checkValidity()) {
         box.textContent = '请输入 0 到 9999999 之间的整数预算。'
         return
@@ -144,6 +156,13 @@ export async function bindLab() {
       for (const k of kinds)
         if (!task || k === exercise.id)
           draft.parts[k] = $('#pick-' + k).value || null
+      if (!task) {
+        const error = readLayout(draft)
+        if (error) {
+          box.textContent = error
+          return
+        }
+      }
       try {
         const result = await api('lab/check', 'POST', draft)
         if (req !== revision || !box.isConnected) return
@@ -152,7 +171,9 @@ export async function bindLab() {
           $('#exerciseHint').textContent = result.passed
             ? '已满足练习条件，保存方案即可完成本课实践。'
             : '请更换本课配件，查看选配检查。保存未通过的方案可供复盘。'
-        save.disabled = find.disabled = false
+        save.disabled = find.disabled = trial.disabled = false
+        trial.onclick = () =>
+          previewChange(draft, fields, items, summary, draw, data.gpu_groups)
         find.onclick = () => searchDialog(draft, fields, model, result, draw)
       } catch (e) {
         if (req === revision) box.textContent = e.message
@@ -220,8 +241,15 @@ export async function bindLab() {
             const entry = savedEntries[btn.dataset.entry]
             popup(
               esc(entry.name),
-              `<div class="lab-history">${kinds.map((k) => `<div class="row"><b class="grow">${esc(fields[k].name)}</b>${esc(entry.report.models[k])}</div>`).join('')}${summary(entry.report)}</div>`,
+              `<div class="actions"><a class="btn" href="/api/v1/lab/saved/${entry.id}/export" download>导出 JSON</a><button id="reviewSnapshot" class="btn soft">按当前资料复评</button></div>
+               <small>教学包 v${entry.selection.version} · 预算 ${money(entry.selection.budget * 100)}</small>
+               ${entry.changes ? comparison(entry.changes) : ''}
+               <div class="lab-history">${kinds.map((k) => `<div class="row"><b class="grow">${esc(fields[k].name)}</b>${esc(entry.report.models[k])}${k === 'ram' ? ' × ' + (entry.selection.layout?.ram_sets || 1) + ' 套' : ''}</div>`).join('')}${entry.report.additional ? `<p>第二块盘　${esc(entry.report.additional)}</p>` : ''}${summary(entry.report)}</div>`,
             )
+            historyActions(entry, summary, async () => {
+              data.saved = (await api('lab')).saved
+              if (root.isConnected) list()
+            })
           }),
       )
     }
@@ -274,7 +302,7 @@ function searchDialog(draft, fields, model, original, redraw) {
    .filter((k) => draft.parts[k])
    .map(
      (k) =>
-       `<label><input type="checkbox" value="${k}" ${k === 'cpu' || (scenario === 'fit' && k === 'case') ? 'checked' : ''}>${name(k)}</label>`,
+       `<label><input type="checkbox" value="${k}" ${$('#pick-' + k).disabled ? 'checked disabled' : k === 'cpu' || (scenario === 'fit' && k === 'case') ? 'checked' : ''}>${name(k)}</label>`,
    )
    .join('')}</div>
  <button id="runSearch" class="btn primary full">查找并比较</button><div class="lab-found" aria-live="polite"></div>`,
@@ -301,7 +329,7 @@ function searchDialog(draft, fields, model, original, redraw) {
         r.minimum === null
           ? '未找到费用完整且已检查项无冲突的组合。'
           : `已检查范围最低 ${money(r.minimum)}，${r.gap ? '超预算 ' + money(r.gap) : '预算内 ' + r.within + ' 套（含符合条件的当前方案）'}。`
-      output.innerHTML = `<p>已查 ${r.checked} / ${r.total} 套。${first}</p>
+      output.innerHTML = `<p>已查 ${r.checked} / ${r.total} 套。${r.truncated ? '已到检查上限，未覆盖其余组合。' : ''}${first}</p>
    <small>仅按本练习的检查项筛选，按费用从低到高最多列出三套替换方案。未覆盖实际性能和全部安装条件。</small>
    <details><summary>冲突与待查</summary><p>冲突项次数 · ${details(r.conflicts)}</p><p>待查项次数 · ${details(r.unknown)}。补齐资料可能改变结果。</p></details>
    ${r.options
@@ -321,20 +349,18 @@ function searchDialog(draft, fields, model, original, redraw) {
             const proposed = { ...draft, parts: proposal.parts }
             el.disabled = true
             try {
-              const next = await api('lab/check', 'POST', proposed)
+              const result = await api('lab/preview', 'POST', {
+                original: draft,
+                proposed,
+              })
               if (!el.isConnected || current !== ticket) return
-              const removed = original.price.lines.filter(
-                (q) =>
-                  q.models.length > 1 &&
-                  !next.price.lines.some((n) => n.id === q.id),
-              )
               const preview = el.nextElementSibling
-              preview.innerHTML = `${removed.length ? '<p>原套餐失效，已重新计价。</p>' : ''}${summary(next)}<button class="btn primary full" data-apply>采用这套选件</button>`
-              preview.querySelector('[data-apply]').onclick = () => {
-                draft.parts = { ...proposal.parts }
-                $('#modal').close()
-                redraw()
-              }
+              preview.innerHTML =
+                comparison(result.changes) +
+                summary(result.report) +
+                `<button class="btn primary full" data-apply>采用这套选件</button>`
+              preview.querySelector('[data-apply]').onclick = () =>
+                applyParts(draft, proposed, redraw)
               el.hidden = true
               preview.scrollIntoView({ block: 'nearest' })
             } catch (e) {

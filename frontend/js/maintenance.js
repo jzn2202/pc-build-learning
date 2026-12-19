@@ -15,7 +15,7 @@ export function maintenance(theme) {
  <div id="backups" aria-live="polite"></div></section>
  <section class="panel box"><h2>${icon('boxes')}教学数据包</h2><p>仅用于整机选配练习。可预览完整 JSON 包的变更和案例复查结果，确认前不写入。每包不超过 2 MB。</p>
  <div class="actions"><label class="btn soft" for="upload" tabindex="0">${icon('folder-open', 16)}选择文件并预览</label><input id="upload" type="file" accept=".json" hidden><a href="/api/v1/lab/package" class="btn" download>导出当前教学包</a></div>
- <p id="importStatus" role="status"></p></section></div>
+ <button class="more chapter" id="auditLab">复查全部教学案例</button><p id="importStatus" role="status"></p></section></div>
  <div class="stack"><section class="panel box lab-theme"><h2>外观</h2>${theme}</section>
  <section class="panel box"><h2>AI 学习助手</h2><p>尚未启用。课程、测验与装机检查均可离线使用。</p></section></div></div>`
 }
@@ -108,6 +108,29 @@ export async function bindMaintenance() {
       input.click()
     }
   }
+  const rowsHtml = (rows) =>
+    rows
+      .map(
+        (
+          s,
+        ) => `<details class="audit-row"><summary>${esc(s.name)} · ${s.ok ? '符合预期' : '与预期不符'}</summary>
+   <small>预期　${esc(JSON.stringify(s.expected ?? '待核对'))}</small><small>实际　${esc(JSON.stringify(s.actual))}</small>
+   ${s.previous ? `<small>原结果　${esc(JSON.stringify(s.previous))}</small>` : ''}
+   ${s.fen != null ? `<small>教学小计　${s.previous_fen != null ? s.previous_fen / 100 + ' → ' : ''}${s.fen / 100} 元</small>` : ''}</details>`,
+      )
+      .join('')
+  $('#auditLab').onclick = async () => {
+    try {
+      const { version, scenarios } = await api('lab/audit')
+      if (list.isConnected)
+        popup(
+          '教学案例复查',
+          `<p>教学包 v${version} · ${scenarios.filter((s) => s.ok).length} / ${scenarios.length} 项符合预期</p>${rowsHtml(scenarios)}`,
+        )
+    } catch (e) {
+      toast(e.message, true)
+    }
+  }
   input.onchange = async () => {
     const file = input.files[0]
     if (!file) return
@@ -121,7 +144,7 @@ export async function bindMaintenance() {
         status.textContent = '当前已是同一数据包，无需导入。'
         return
       }
-      const html = `<p>教学包 v${r.version} · ${r.count} 个型号 · ${r.changes.length} 项变更</p>${r.scenarios.map((s) => `<p>${esc(s.name)} · ${s.ok ? '符合预期' : '与预期不符 ' + esc(JSON.stringify(s.actual))}</p>`).join('')}<details><summary>逐项查看变更</summary>${r.changes.map((s) => `<p>${esc(s)}</p>`).join('')}</details>`
+      const html = `<p>教学包 v${r.version} · ${r.count} 个型号 · ${r.changes.length} 项变更</p>${rowsHtml(r.scenarios)}<details><summary>逐项查看变更</summary>${r.changes.map((s) => `<p>${esc(s)}</p>`).join('')}</details>`
       status.textContent = r.blocked
         ? '案例检查未通过，无法导入。'
         : '预览完成，等待确认。'

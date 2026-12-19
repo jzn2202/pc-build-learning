@@ -244,3 +244,100 @@
   padding-inline: 6px;
   font-size: 13px;
 }
+.layout-groups {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 16px 0 20px;
+  background: var(--bg);
+  padding: 0 16px;
+}
+.layout-groups details + details {
+  border-top: 1px solid var(--line);
+}
+.layout-groups summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 0;
+  list-style: none;
+  font-weight: 600;
+}
+.layout-groups summary small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.layout-groups details[open] summary .icon {
+  transform: rotate(90deg);
+}
+.layout-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 14px;
+  margin: 10px 0;
+}
+.layout-grid input,
+.layout-grid select {
+  background: var(--panel);
+  margin: 5px 0 10px;
+}
+.layout-grid label {
+  min-width: 0;
+}
+.layout-grid :disabled {
+  opacity: 0.55;
+}
+.reuse-list {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 15px 0;
+}
+.reuse-list label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.reuse-list input {
+  margin: 0;
+  accent-color: var(--blue);
+  width: 16px;
+  height: 16px;
+}
+.impact {
+  padding: 12px;
+  margin: 12px 0;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.impact h3 {
+  margin: 0;
+}
+.impact details {
+  font-size: 14px;
+  margin: 8px 0;
+}
+#trialReport > .panel,
+#modal > .panel {
+  margin-top: 14px;
+}
+#lab .verdict .more,
+#modal .verdict .more {
+  display: inline;
+  font-size: 12px;
+}
+@media (max-width: 700px) {
+  .layout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layout-groups summary small {
+    font-size: 11px;
+  }
+  .reuse-list {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.audit-row {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}

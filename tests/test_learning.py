@@ -44,7 +44,9 @@ class LearningTests(unittest.TestCase):
 
     def test_note_and_conflict(self):
         data = {"text": "中文笔记 <b>✔</b>", "base_revision": 0}
-        put = lambda: self.client.put("/api/v1/notes/cpu", headers=self.headers, json=data)
+        def put():
+            return self.client.put("/api/v1/notes/cpu", headers=self.headers, json=data)
+
         self.assertEqual(put().status_code, 200)
         self.assertEqual(put().status_code, 409)
         self.client = self.boot()
@@ -85,7 +87,9 @@ class LearningTests(unittest.TestCase):
 
     def test_attempt_retries_and_wrong_index(self):
         data = {"event_id": "test-choice", "question": 0, "choice": 0}
-        post = lambda: self.client.post("/api/v1/attempts", headers=self.headers, json=data)
+        def post():
+            return self.client.post("/api/v1/attempts", headers=self.headers, json=data)
+
         self.assertFalse(post().json()["correct"])
         self.assertEqual(post().status_code, 200)
         data["choice"] = 1

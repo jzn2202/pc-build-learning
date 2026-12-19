@@ -1,4 +1,5 @@
 """Teaching exercises, import previews and local recovery endpoints."""
+
 from collections import OrderedDict
 import json
 import secrets
@@ -9,9 +10,10 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from .curriculum import assess, review_exercises
+from .curriculum import assess, audit
+from .reports import store_snapshot, saved, reassess, changes
 from .catalog import Catalog, FIELDS, TABLES, canonical, current
-from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, review
+from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, gpu_groups
 from .store import database
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -31,6 +33,11 @@ class Exercise(Selection):
     course: str | None = None
 
 
+class Preview(BaseModel):
+    original: Selection
+    proposed: Selection
+
+
 class SaveLab(Exercise):
     name: str = Field(min_length=1, max_length=80)
 
@@ -38,6 +45,7 @@ class SaveLab(Exercise):
 def diff(before, after):
     changes = []
     for name in TABLES:
+
         def by_key(pack):
             rows = getattr(pack, name)
             if name == "support":
@@ -45,6 +53,7 @@ def diff(before, after):
             if name == "results":
                 return {(v.group, v.product): v for v in rows}
             return {v.id: v for v in rows}
+
         a, b = by_key(before), by_key(after)
         for key in sorted(a.keys() | b.keys()):
             if a.get(key) == b.get(key):
@@ -84,8 +93,12 @@ def register(app, api, recovery):
         ticket = tickets.pop(obj.preview, None)
         if ticket:
             op, data, package, created = ticket
-            if (action == op and data["base"] == obj.base and data["sha256"] == obj.sha256
-                    and time.monotonic() - created < 600):
+            if (
+                action == op
+                and data["base"] == obj.base
+                and data["sha256"] == obj.sha256
+                and time.monotonic() - created < 600
+            ):
                 return data, package
         raise HTTPException(409, "预览已失效，请重新预览。")
 
@@ -107,10 +120,20 @@ def register(app, api, recovery):
     def lab():
         with database(path) as db:
             cat = current(db)
-            saved = [dict(id=r["id"], name=r["name"], created=r["created"], **json.loads(r["snapshot"]))
-                     for r in db.execute("SELECT * FROM lab_builds ORDER BY rowid DESC")]
-        return dict(version=cat.pack.version, fields=FIELDS, sources=cat.pack.sources, items=cat.pack.items,
-                    scenarios=SCENARIOS, saved=saved, date=cat.pack.as_of)
+            saved = [
+                dict(id=r["id"], name=r["name"], created=r["created"], **json.loads(r["snapshot"]))
+                for r in db.execute("SELECT * FROM lab_builds ORDER BY rowid DESC")
+            ]
+        return dict(
+            version=cat.pack.version,
+            fields=FIELDS,
+            sources=cat.pack.sources,
+            items=cat.pack.items,
+            scenarios=SCENARIOS,
+            saved=saved,
+            date=cat.pack.as_of,
+            gpu_groups=gpu_groups(cat),
+        )
 
     def inspect(db, selection):
         cat = current(db)
@@ -139,21 +162,88 @@ def register(app, api, recovery):
         with database(path, write=True) as db:
             cat, report = inspect(db, obj)
             passed = assess(obj.course, obj, report, cat) if obj.course else False
-            snapshot = dict(selection=obj.model_dump(exclude={"name", "course"}), report=report,
-                            course=obj.course, passed=passed,
-                            products=[cat.items[i].model_dump(mode="json") for i in obj.parts.values() if i],
-                            sources=[s.model_dump(mode="json") for s in cat.pack.sources])
-            key = secrets.token_hex(16)
-            db.execute("INSERT INTO lab_builds(id,name,snapshot) VALUES(?,?,?)",
-                       (key, obj.name.strip(), canonical(snapshot)))
-        return dict(id=key, course=obj.course, passed=passed)
+            return store_snapshot(db, obj.name, obj, obj.course, cat, report, passed)
+
+    @api.post("/lab/preview")
+    def preview_parts(obj: Preview):
+        with database(path) as db:
+            cat, before = inspect(db, obj.original)
+            if obj.proposed.version != cat.pack.version:
+                raise HTTPException(409, "资料变化，请重新预览。")
+            if obj.original.layout.reused != obj.proposed.layout.reused:
+                raise ValueError("请在原方案中明确修改复用条件。")
+            if obj.original.layout.included == "confirmed" and any(
+                obj.original.parts[k] != obj.proposed.parts[k] for k in ("cpu", "cooler")
+            ):
+                raise ValueError("请先解除随附条件，再更换处理器或散热器。")
+            after = evaluate(cat, obj.proposed)
+        return dict(report=after, changes=changes(before, after))
+
+    @api.get("/lab/saved/{key}/export")
+    def export_report(key: str):
+        with database(path) as db:
+            entry = saved(db, key)
+        return Response(
+            canonical(dict(site="装机配置学习", teaching=True, **entry)),
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="build-{entry["id"]}.json"'},
+        )
+
+    @api.post("/lab/saved/{key}/preview")
+    def preview_report(key: str):
+        with database(path) as db:
+            cat = current(db)
+            entry = saved(db, key)
+            selection, report, diff = reassess(cat, entry)
+        return issue(
+            "recheck",
+            dict(
+                base=cat.digest,
+                sha256=entry["report"]["digest"],
+                id=key,
+                version=selection.version,
+                report=report,
+                changes=diff,
+            ),
+        )
+
+    @api.post("/lab/recheck")
+    def recheck(obj: Confirmation):
+        data, _ = consume("recheck", obj)
+        with database(path, write=True) as db:
+            cat = current(db)
+            entry = saved(db, data["id"])
+            if cat.digest != obj.base or entry["report"]["digest"] != obj.sha256:
+                raise HTTPException(409, "资料变化，请重新预览。")
+            selection, report, diff = reassess(cat, entry)
+            # Rechecking is not a new course submission.
+            return store_snapshot(
+                db,
+                entry["name"][:66] + " · 复评",
+                selection,
+                entry.get("course"),
+                cat,
+                report,
+                False,
+                entry["id"],
+                diff,
+            )
+
+    @api.get("/lab/audit")
+    def audit_report():
+        with database(path) as db:
+            cat = current(db)
+        return dict(version=cat.pack.version, scenarios=audit(cat))
 
     @api.get("/lab/package")
     def package():
         with database(path) as db:
             cat = current(db)
-        return Response(cat.text, media_type="application/json",
-                        headers={"Content-Disposition": f'attachment; filename="lab-v{cat.pack.version}.json"'})
+        return Response(
+            cat.text,
+            media_type="application/json",
+            headers={"Content-Disposition": f'attachment; filename="lab-v{cat.pack.version}.json"'},
+        )
 
     @api.post("/imports/preview")
     async def preview(request: Request):
@@ -172,10 +262,20 @@ def register(app, api, recovery):
         changes = diff(old.pack, candidate.pack)
         if candidate.pack.as_of != old.pack.as_of:
             changes.insert(0, f"核价日 · {old.pack.as_of} → {candidate.pack.as_of}")
-        scenarios = review(candidate) + review_exercises(candidate)
-        data = dict(base=old.digest, sha256=candidate.digest, version=candidate.pack.version,
-                    changes=changes, scenarios=scenarios, count=len(candidate.items),
-                    blocked=any(not s["ok"] for s in scenarios))
+        scenarios = audit(candidate)
+        previous = {r["name"]: r for r in audit(old)}
+        for row in scenarios:
+            before = previous.get(row["name"], {})
+            row.update(previous=before.get("actual"), previous_fen=before.get("fen"))
+        data = dict(
+            base=old.digest,
+            sha256=candidate.digest,
+            version=candidate.pack.version,
+            changes=changes,
+            scenarios=scenarios,
+            count=len(candidate.items),
+            blocked=any(not s["ok"] for s in scenarios),
+        )
         if data["blocked"]:
             return data
         return issue("import", data, candidate)
@@ -190,8 +290,10 @@ def register(app, api, recovery):
         with database(path, write=True) as db:
             if current(db).digest != obj.base:
                 raise HTTPException(409, "教学包已变更，请重新预览。")
-            db.execute("INSERT INTO lab_imports(version,digest,package) VALUES (?,?,?)",
-                       (candidate.pack.version, candidate.digest, candidate.text))
+            db.execute(
+                "INSERT INTO lab_imports(version,digest,package) VALUES (?,?,?)",
+                (candidate.pack.version, candidate.digest, candidate.text),
+            )
         return dict(backup=backup["id"], version=candidate.pack.version)
 
     @api.get("/backups")

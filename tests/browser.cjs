@@ -57,12 +57,14 @@ async function test() {
     const has = (s, sel = 'main') =>
       page.locator(sel).getByText(s, { exact: false }).first().waitFor()
     const snap = async (name) => {
+      const file = path.join(screenshots, name + '.png')
+      if (fs.existsSync(file) && process.env.PC_LEARN_SCREENSHOTS !== '1') return
       await page.evaluate(() =>
         Promise.all([...document.images].map((im) => im.decode())),
       )
       await page.screenshot({
-        path: path.join(screenshots, name + '.png'),
-        fullPage: name !== 'lab-search',
+        path: file,
+        fullPage: !['lab-search', 'hardware-preview'].includes(name),
       })
     }
     await page.goto(url)
@@ -70,7 +72,6 @@ async function test() {
     await click('nav a[href="#courses"]')
     await has('硬件课程')
     assert.equal(await page.locator('.subject').count(), 8)
-    await snap('library')
     await click('.subject[href="#courses/cpu"]')
     await has('0%')
     await click('a[href="#courses/cpu/tasks"]')
@@ -110,7 +111,6 @@ async function test() {
     ])
     await click('nav a[href="#courses"]')
 
-    await snap('library-dark')
     await click('#search')
     await page.fill('#query', 'BIOS')
     await page.press('#query', 'ArrowDown')
@@ -192,11 +192,44 @@ async function test() {
     await has('6,069')
     await click('#labKits')
     await has('5,869')
+    await click('.layout-groups details:first-child summary')
+    await page.selectOption('[data-layout=second]', 's1')
+    await page.selectOption('[data-layout=sata]', 'SATA2')
+    await page.selectOption('[data-layout=expansion]', 'slot2')
+    await has('SATA 1 空闲')
+    await has('第 4 位空闲')
+    await snap('hardware-layout')
+    await has('超出预算 ¥289.00')
+    await page.selectOption('[data-layout=sata]', 'SATA1')
+    await has('有 2 项需要处理')
+    await page.selectOption('[data-layout=expansion]', 'slot4')
+    await has('有 1 项需要处理')
+    await page.fill('#labBudget', '6300')
+    await has('已检查项未发现冲突')
+    await page.fill('[data-layout=ram_sets]', '2')
+    await has('4 / 2 槽')
+    await click('.layout-groups details:nth-child(2) summary')
+    await page.selectOption('[data-layout=workload]', 'inference')
+    await page.fill('[data-layout=sessions]', '3')
+    await has('需 10 GB')
+    await click('.layout-groups details:nth-child(3) summary')
+    await click('[data-reuse=gpu]')
+    await has('复用　G8')
+    assert.equal(await page.locator('#pick-gpu').isDisabled(), true)
+    await click('#resetLab')
+    await has('5,869')
     await click('[data-scenario=research]')
     await has('已知小计')
     await click('[data-scenario=fit]')
     await has('超出 20 mm')
-
+    await click('#trialButton')
+    await page.selectOption('#trialKind', 'gpu')
+    await has('仅知芯片时待查', '#modal')
+    await page.selectOption('#trialItem', 'mini')
+    await has('显卡长度 · 冲突 → 通过', '#modal')
+    await snap('hardware-preview')
+    await click('[data-close]')
+    assert.equal(await page.locator('#pick-gpu').inputValue(), 'max')
     await click('#findParts')
     await click('#runSearch')
     await has('已查 96 / 96', '#modal')
@@ -227,8 +260,22 @@ async function test() {
     await has('小机箱 · 修正后')
     await click('#labSaved button')
     await has('G8 · 280 mm', '#modal')
-    await click('[data-close]')
+    const downloadPromise = page.waitForEvent('download')
+    await click('#modal a[download]')
+    const download = await downloadPromise
+    const exportFile = path.join(sandbox, 'lab-report.json')
+    await download.saveAs(exportFile)
+    assert.equal(
+      JSON.parse(fs.readFileSync(exportFile, 'utf8')).selection.parts.case,
+      'small',
+    )
+    await click('#reviewSnapshot')
+    await click('#commitReview')
+    await has('小机箱 · 修正后 · 复评')
     await click('nav a[href="#settings"]')
+    await click('#auditLab')
+    await has('12 / 12 项符合预期', '#modal')
+    await click('[data-close]')
     await click('#backup')
     await has('手动备份')
     await page
@@ -327,11 +374,12 @@ async function test() {
               ),
           )
         }
-        if (width === 390 && target === 'courses') await snap('library-mobile')
+        if (width === 390 && target === 'lab') await snap('hardware-mobile')
       }
     }
     for (const i of [1, 2, 3]) {
       await page.goto(url2 + '#lesson/' + i)
+      await page.waitForSelector('#readerNav a.current[href="#lesson/' + i + '"]')
       await click('#complete')
       await has('取消标记')
       if (i === 1) continue
@@ -339,7 +387,10 @@ async function test() {
       await has('回答正确')
     }
     await click('#readerNav a[href="#courses/cpu/tasks"]')
-    await has('100%')
+    await has('100%').catch(async (error) => {
+      console.error(await page.locator('main').innerText(), errors)
+      throw error
+    })
     await click('[data-filter=todo]')
     await has('本课任务均已完成。')
     await click('a[href="#courses/cpu/records"]')
@@ -357,7 +408,6 @@ async function test() {
     await click('[data-mode-filter=all]')
     await click('.subject[href="#courses/gpu"]')
     await has('0%')
-    await snap('course-gpu')
     await click('a[href="#lesson/gpu/0"]')
     await has('画面从哪里来')
     await click('#complete')
@@ -422,7 +472,6 @@ async function test() {
       if (id === 'disk') {
         await has('已有 1000 GB')
         await page.locator('#toast').waitFor({ state: 'hidden' })
-        await snap('course-task')
       }
       if (['board', 'ram', 'disk', 'cooler'].includes(id))
         assert.equal(await page.locator('#pick-gpu').inputValue(), '')
@@ -445,16 +494,18 @@ async function test() {
       case: 3,
     })) {
       await page.goto(url2 + '#lesson/' + key + '/' + section)
-      await page.waitForSelector('#readerNav a[href="#courses/'+key+'"]')
+      await page.waitForSelector('#readerNav a[href="#courses/' + key + '"]')
       const before = await page.locator('#exampleView').textContent()
       await click('[data-example="1"]')
       assert.notEqual(await page.locator('#exampleView').textContent(), before)
       if (key === 'gpu') {
         await page.locator('#toast').waitFor({ state: 'hidden' })
-        await snap('course-frames')
         await click('nav a[href="#mine/gpu"]')
         await page.waitForSelector('#selectCourse')
-        assert.equal(await page.getByLabel('本课笔记').inputValue(), '显卡整课笔记')
+        assert.equal(
+          await page.getByLabel('本课笔记').inputValue(),
+          '显卡整课笔记',
+        )
       }
     }
     console.log('Restart and screen checks', errors)
