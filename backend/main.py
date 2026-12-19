@@ -1,0 +1,184 @@
+from pathlib import Path
+from typing import Literal
+import json
+import os
+import secrets
+
+from fastapi import APIRouter, FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+from markdown_it import MarkdownIt
+from pydantic import BaseModel, Field
+
+from .store import database, initialize
+from .domain import Draft, CPUS, diagnose
+
+ROOT = Path(__file__).resolve().parents[1]
+CONTENT = ROOT / "courses"
+
+
+class Settings(BaseModel):
+    theme: Literal["system", "light", "dark"]
+
+
+class Record(BaseModel):
+    base_revision: int = Field(ge=0)
+
+
+class Note(Record):
+    text: str = Field(max_length=6000)
+
+
+class Progress(Record):
+    section: int = Field(ge=0, le=30)
+    offset: int = Field(ge=0, le=200000)
+    completed: bool
+
+
+class Edit(Record):
+    draft: Draft
+
+
+class Save(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    draft: Draft
+    event_id: str = Field(min_length=8, max_length=80)
+
+
+class Answer(BaseModel):
+    question: int = Field(ge=0)
+    choice: int = Field(ge=0)
+    event_id: str = Field(min_length=8, max_length=80)
+
+
+def lesson():
+    md = MarkdownIt("commonmark", {"html": False}).enable("table")
+    sections = []
+    for part in (CONTENT / "cpu.md").read_text("utf8").split("\n## "):
+        title, _, body = part.removeprefix("## ").partition("\n")
+        sections.append(dict(title=title.strip(), html=md.render(body)))
+    return sections
+
+
+def create_app(folder: Path, instance=None, port=8765):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "learning.sqlite3"
+    version = initialize(path)
+    instance = instance or secrets.token_hex(16)
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    api = APIRouter(prefix="/api/v1")
+    sections = lesson()
+    questions = json.loads((CONTENT / "quiz.json").read_text("utf8"))
+    with database(path) as db:
+        generation = db.execute("SELECT generation FROM settings").fetchone()[0]
+    host = f"127.0.0.1:{port}"
+
+    @app.middleware("http")
+    async def local_only(request: Request, call_next):
+        if request.headers.get("host") != host:
+            return JSONResponse({"detail": "仅允许本机访问"}, 403)
+        if request.method not in ("GET", "HEAD"):
+            if request.headers.get("origin") != "http://" + host:
+                return JSONResponse({"detail": "请从本站提交"}, 403)
+            if request.headers.get("x-generation") != generation:
+                return JSONResponse({"detail": "本机数据已更换，请重新加载"}, 409)
+        response = await call_next(request)
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
+            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
+    @api.get("/health")
+    def health():
+        return dict(ready=True, instance_id=instance, pid=os.getpid(), schema_version=version,
+                    data_generation=generation, app_version="0.2.0")
+
+    @api.get("/state")
+    def state():
+        with database(path) as db:
+            records = {r["kind"]: dict(value=json.loads(r["value"]), revision=r["revision"])
+                       for r in db.execute("SELECT * FROM records WHERE key='cpu'")}
+            events = [dict(kind=r["kind"], created=r["created"], id=r["event_id"], **json.loads(r["payload"]))
+                      for r in db.execute("SELECT * FROM events ORDER BY seq DESC")]
+            theme = db.execute("SELECT theme FROM settings").fetchone()[0]
+        draft = Draft(**records.get("draft", {}).get("value", {}))
+        return dict(theme=theme, records=records, events=events, sections=sections,
+                    questions=questions, generation=generation, cpus=CPUS,
+                    draft=draft, report=diagnose(draft))
+
+    @api.patch("/settings")
+    def preferences(settings: Settings):
+        with database(path, write=True) as db:
+            db.execute("UPDATE settings SET theme=?", (settings.theme,))
+        return settings
+
+    def update(kind, obj, value):
+        with database(path, write=True) as db:
+            prev = db.execute("SELECT revision, value FROM records WHERE kind=? AND key='cpu'",
+                              (kind,)).fetchone()
+            if obj.base_revision != (prev["revision"] if prev else 0):
+                raise HTTPException(409, "另一页面已保存更改。请复制当前输入，再刷新对照。")
+            rev = obj.base_revision + 1
+            db.execute("""INSERT INTO records(kind,key,value,revision) VALUES(?,'cpu',?,?)
+                          ON CONFLICT(kind,key) DO UPDATE SET value=excluded.value,
+                          revision=excluded.revision,updated=CURRENT_TIMESTAMP""",
+                       (kind, json.dumps(value), rev))
+            if kind == "draft":
+                old = json.loads(prev["value"]) if prev else Draft().model_dump()
+                if (old["cpu"], old["bios"]) != (value["cpu"], value["bios"]):
+                    add_event(db, f"step-{rev}", "step", dict(draft=value, report=diagnose(Draft(**value))))
+        return dict(value=value, revision=rev)
+
+    @api.put("/notes/cpu")
+    def note(obj: Note):
+        return update("note", obj, obj.text)
+
+    @api.put("/progress/cpu")
+    def progress(obj: Progress):
+        return update("progress", obj, obj.model_dump(exclude={"base_revision"}))
+
+    @api.put("/drafts/cpu")
+    def draft(obj: Edit):
+        return update("draft", obj, obj.draft.model_dump())
+
+    @api.post("/builds/check")
+    def check(obj: Draft):
+        return diagnose(obj)
+
+    def add_event(db, key, kind, payload):
+        serialized = json.dumps(payload, sort_keys=True)
+        existing = db.execute("SELECT payload FROM events WHERE event_id=?", (key,)).fetchone()
+        if existing:
+            if existing[0] != serialized:
+                raise HTTPException(409, "重复提交的内容不一致")
+            return
+        db.execute("INSERT INTO events(event_id,kind,payload) VALUES(?,?,?)",
+                   (key, kind, serialized))
+
+    @api.post("/builds")
+    def save(obj: Save):
+        if not obj.name.strip() or not obj.draft.cpu:
+            raise HTTPException(422, "请填写方案名称并选择处理器")
+        data = dict(name=obj.name.strip(), draft=obj.draft.model_dump(),
+                    report=diagnose(obj.draft), version="cpu-v1")
+        with database(path, write=True) as db:
+            add_event(db, "build-" + obj.event_id, "build", data)
+        return dict(id="build-" + obj.event_id, **data)
+
+    @api.post("/attempts")
+    def attempt(obj: Answer):
+        if obj.question >= len(questions) or obj.choice >= len(questions[obj.question]["options"]):
+            raise HTTPException(422, "题目或选项不存在")
+        question = questions[obj.question]
+        data = dict(question=obj.question, choice=obj.choice, title=question["title"],
+                    correct=question["answer"] == obj.choice, version="cpu-v1",
+                    selected=question["options"][obj.choice], explanation=question["explanation"])
+        with database(path, write=True) as db:
+            add_event(db, "quiz-" + obj.event_id, "quiz", data)
+        return data
+
+    app.include_router(api)
+    app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True))
+    return app
