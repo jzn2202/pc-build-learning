@@ -1,4 +1,5 @@
 import { lab, bindLab } from './lab.js'
+import { foundations, bindFoundations } from './foundations.js'
 import { maintenance, bindMaintenance } from './maintenance.js'
 import {
   $,
@@ -76,6 +77,13 @@ function search() {
     '<input id="query" placeholder="输入 CPU、BIOS、预算…" aria-label="搜索关键词" autocomplete="off"><div id="results"></div>',
   )
   const targets = [
+    [
+      'foundations',
+      '整机基础 · 游戏与虚拟机',
+      'boxes',
+      '系统课程',
+      '需求单 预算 外设 峰值 并发 内存 显示目标',
+    ],
     ...Object.entries(routes).map(([k, [t, ic]]) => [k, t, ic, '导航']),
     ...Object.values(state.library).flatMap((c) => [
       [
@@ -189,6 +197,7 @@ async function render() {
       .filter((e) => e.kind === 'build')
       .findIndex((e) => e.id === val)
   const pages = {
+    foundations,
     home,
     courses: showLibrary ? library : courses,
     lesson,
@@ -224,6 +233,7 @@ async function render() {
     {
       lab: 'bench',
       lesson: 'courses',
+      foundations: 'courses',
       part: 'wiki',
       tool: 'tools',
       saved: 'mine',
@@ -241,11 +251,12 @@ async function render() {
   window.scrollTo(0, 0)
   theme(state.theme)
   if (key === 'courses') bindCourse()
+  if (key === 'foundations') bindFoundations()
   if (key === 'lesson' || key === 'mine') cleanup = studyBindings(key, i)
   if ($('#selectCourse'))
     $('#selectCourse').onchange = (e) => (location.hash = e.target.value)
   if (key === 'quiz') bindQuiz(i)
-  if (key === 'lab') bindLab()
+  if (key === 'lab') bindLab(val === 'plan' && !scoped ? state.plan : null)
   if (key === 'settings') bindMaintenance()
   if (key === 'bench') cleanup = bindBench()
   if (key === 'tool') bindCalc(i)

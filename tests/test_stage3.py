@@ -105,6 +105,36 @@ class LocalTests(TestCase):
                                    json=dict(text=text,base_revision=revision))
         self.assertEqual(response.status_code,code)
 
+    def test_foundations_plan(self):
+        plan = dict(budget=8000, peripherals=500, monitor="unknown", game="", machines=None, timing="unknown")
+
+        def save(revision, **changes):
+            return self.client.put("/api/v1/drafts/foundations", headers=self.headers,
+                                   json=dict(base_revision=revision, plan={**plan, **changes}))
+
+        self.assertIsNone(self.get("state")["plan"])
+        for bad in ({"budget": 500}, {"machines": 0}, {"machines": 9}, {"game": "x" * 81}, {"budget": 3.5}):
+            self.assertEqual(save(0, **bad).status_code, 422)
+        self.assertEqual(save(0).status_code, 200)
+        self.assertEqual(save(0, budget=9000).status_code, 409)
+        self.assertFalse(self.get("state")["records"])
+        record = self.post("lab/save", dict(version=1, name="混合用途", parts=BASE, budget=8000,
+                                            layout=dict(study_plan=plan, peripherals=500)))
+        export = f"lab/saved/{record['id']}/export"
+        backup = self.post("backups")
+        self.assertEqual(save(1, machines=3, timing="alternate").status_code, 200)
+        self.assertEqual(self.get("state")["plan"]["value"]["machines"], 3)
+        original = self.get(export)
+        self.assertEqual(original["selection"]["layout"]["study_plan"], plan)
+        self.assertEqual(original["report"]["price"]["fen"], 636900)
+        self.assertEqual(next(c for c in original["report"]["checks"] if c["rule"] == "D13.plan")["status"],
+                         "unknown")
+        preview = self.post("restores/preview", backup)
+        self.assertEqual(preview["after"]["plans"], 1)
+        self.post("restores/apply", preview)
+        self.assertEqual(self.get("state")["plan"], dict(revision=1, value=plan))
+        self.assertEqual(self.get(export), original)
+
     def test_restore(self):
         self.note("原文", 0)
         self.post("lab/save", dict(version=1, name="第一套", parts=BASE, budget=6000))

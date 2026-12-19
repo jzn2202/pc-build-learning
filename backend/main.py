@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 from .maintenance import register
 from .recovery import APP_VERSION, Recovery
 from .store import database, initialize
-from .domain import Draft, CPUS, diagnose
+from .domain import Draft, CPUS, StudyPlan, diagnose
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -45,6 +45,10 @@ class Reading(Record):
 
 class Edit(Record):
     draft: Draft
+
+
+class PlanEdit(Record):
+    plan: StudyPlan
 
 
 class Save(BaseModel):
@@ -102,8 +106,11 @@ def create_app(folder: Path, instance=None, port=8765):
     def state():
         with database(path) as db:
             library = {key: dict(course, records={}, passed=False) for key, course in COURSES.items()}
+            plan = None
             for r in db.execute("SELECT * FROM records"):
-                if r["key"] in library:
+                if (r["kind"], r["key"]) == ("plan", "foundations"):
+                    plan = dict(value=json.loads(r["value"]), revision=r["revision"])
+                elif r["key"] in library:
                     library[r["key"]]["records"][r["kind"]] = dict(value=json.loads(r["value"]),
                                                                      revision=r["revision"])
             for r in db.execute("SELECT snapshot FROM lab_builds"):
@@ -116,7 +123,7 @@ def create_app(folder: Path, instance=None, port=8765):
                       for r in db.execute("SELECT * FROM events ORDER BY seq DESC")]
             theme, generation = db.execute("SELECT theme,generation FROM settings").fetchone()
         draft = Draft(**records.get("draft", {}).get("value", {}))
-        return dict(theme=theme, records=records, events=events, library=library,
+        return dict(theme=theme, records=records, events=events, library=library, plan=plan,
                     sections=library["cpu"]["sections"], questions=library["cpu"]["questions"], generation=generation, cpus=CPUS,
                     draft=draft, report=diagnose(draft))
 
@@ -127,7 +134,7 @@ def create_app(folder: Path, instance=None, port=8765):
         return settings
 
     def update(kind, obj, value, course="cpu"):
-        if course not in COURSES:
+        if course not in COURSES and (kind, course) != ("plan", "foundations"):
             raise HTTPException(422, "未知课程")
         with database(path, write=True) as db:
             prev = db.execute("SELECT revision, value FROM records WHERE kind=? AND key=?",
@@ -157,6 +164,10 @@ def create_app(folder: Path, instance=None, port=8765):
         if section_id not in ids:
             raise HTTPException(422, "未找到对应课程章节")
         return ids
+
+    @api.put("/drafts/foundations")
+    def save_plan(obj: PlanEdit):
+        return update("plan", obj, obj.plan.model_dump(), "foundations")
 
     @api.put("/notes/{course}")
     def note(course: str, obj: Note):

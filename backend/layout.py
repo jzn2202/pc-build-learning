@@ -4,10 +4,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .catalog import Id
+from .domain import StudyPlan
 
 
 class Layout(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    study_plan: StudyPlan | None = None
     bios: Literal["V1", "V2", "V3", "unknown"] = "V3"
     included: Literal["separate", "unknown", "confirmed"] = "separate"
     ram_sets: int = Field(default=1, ge=1, le=4)
@@ -270,9 +272,25 @@ def application(cat, selection, check, record, value):
             )
     else:
         check("D12.task", "工作负载", True, "仅按下列模拟资源需求筛选，未提供运行速度或吞吐量保证。")
-    if w in ("vm", "inference"):
+    if layout.study_plan or w in ("vm", "inference"):
         capacity, count = value("ram", "capacity"), value("ram", "count")
         have = capacity * count * layout.ram_sets if capacity and count else None
+    if layout.study_plan:
+        need = layout.study_plan.peak_gb()
+        if need is None:
+            check("D13.plan", "需求单内存峰值", None, "请回到需求单确认虚拟机数量和运行方式。")
+        elif have is None:
+            check("D13.plan", "需求单内存峰值", None, "请核实每条内存的容量和套装条数。")
+        else:
+            method = "同时" if layout.study_plan.timing == "together" else "轮流"
+            check(
+                "D13.plan",
+                "需求单内存峰值",
+                have >= need,
+                f"游戏与 {layout.study_plan.machines} 台虚拟机{method}运行，估算需 {need} GB，已选 {have:g} GB。"
+                + ("未计额外余量。" if have >= need else "可增加容量或调整并发需求。"),
+            )
+    if w in ("vm", "inference"):
         need = 8 + layout.sessions * (6 if w == "vm" else 4)
         check(
             "D13.memory",

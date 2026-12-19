@@ -1,6 +1,30 @@
 """Offline D01 teaching model. The fictional support table stays outside the market catalog."""
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class StudyPlan(BaseModel):
+    """One independent needs sheet for the mixed-use introductory exercise."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    budget: int = Field(ge=1, le=9999999)
+    peripherals: int = Field(ge=0, le=999999)
+    monitor: Literal["1080p60", "1440p144", "unknown"]
+    game: str = Field(max_length=80)
+    machines: int | None = Field(ge=1, le=8)
+    timing: Literal["together", "alternate", "unknown"]
+
+    @model_validator(mode="after")
+    def check_budget(self):
+        if self.peripherals >= self.budget:
+            raise ValueError("请为主机留出预算")
+        return self
+
+    def peak_gb(self):
+        if self.machines is None or self.timing == "unknown":
+            return None
+        vm = 6 * self.machines
+        return 8 + (10 + vm if self.timing == "together" else max(10, vm))
 
 
 class Draft(BaseModel):

@@ -58,7 +58,8 @@ async function test() {
       page.locator(sel).getByText(s, { exact: false }).first().waitFor()
     const snap = async (name) => {
       const file = path.join(screenshots, name + '.png')
-      if (fs.existsSync(file) && process.env.PC_LEARN_SCREENSHOTS !== '1') return
+      if (fs.existsSync(file) && process.env.PC_LEARN_SCREENSHOTS !== '1')
+        return
       await page.evaluate(() =>
         Promise.all([...document.images].map((im) => im.decode())),
       )
@@ -69,8 +70,51 @@ async function test() {
     }
     await page.goto(url)
     await has('认识八大配件')
+    await click('a[href="#foundations"]')
+    await has('30 GB', '#needsResult')
+    await page.fill('[name=peripherals]', '8000')
+    await has('请为主机留出预算')
+    await page.fill('[name=peripherals]', '700')
+    await has('7,300')
+    await page.fill('[name=machines]', '')
+    await has('确认虚拟机数量和运行方式')
+    await page.fill('[name=machines]', '2')
+    await page.selectOption('[name=timing]', 'alternate')
+    await has('峰值为 20 GB')
+    await page.selectOption('[name=monitor]', '1440p144')
+    await page.fill('[name=game]', '模拟赛车 · 高画质')
+    await click('#needs button')
+    await has('已保存到本机')
+    await page.reload()
+    await has('已保存到本机')
+    await snap('foundations')
+    for (let i = 0; i < 8; i++) {
+      await click('[data-concept="' + i + '"]')
+      const paths = await page
+        .locator('#concept a')
+        .evaluateAll((links) => links.map((a) => a.hash))
+      assert.match(paths[0], /^#lesson\/(\w+\/)?[0-3]$/)
+      assert.match(paths[1], /^#quiz\/(\w+\/)?[0-3]$/)
+    }
+    await click('[data-peak="30"]')
+    await has('不能把两段占用相加')
+    await click('[data-peak="20"]')
+    await has('回答正确', '#peakAnswer')
+    await click('#planLab a')
+    await has('模拟赛车 · 高画质')
+    await has('6,569')
+    await click('#labReport section:last-child details summary')
+    await has('估算需 20 GB', '#labReport')
+    await page.selectOption('#pick-ram', 'd4')
+    await has('需求单内存峰值', '#labReport')
+    await click('#resetLab')
+    await has('6,569')
+    assert.equal(await page.inputValue('#labBudget'), '8000')
+    assert.equal(await page.inputValue('[data-layout=monitor]'), '1440p144')
+    await click('.plan-back a')
+    await has('已保存到本机')
     await click('nav a[href="#courses"]')
-    await has('硬件课程')
+    await has('硬件课程', 'main h1')
     assert.equal(await page.locator('.subject').count(), 8)
     await click('.subject[href="#courses/cpu"]')
     await has('0%')
@@ -327,6 +371,8 @@ async function test() {
       await page.setViewportSize({ width, height: width === 390 ? 844 : 950 })
       for (const target of [
         'home',
+        'foundations',
+        'lab/plan',
         'courses',
         'courses/cpu',
         'courses/gpu',
@@ -358,6 +404,11 @@ async function test() {
         'settings',
       ]) {
         await page.goto(url2 + '#' + target)
+        if (target === 'foundations') {
+          await has('已保存到本机')
+          if (width === 390) await snap('foundations-mobile')
+        }
+        if (target === 'lab/plan') await has('6,569')
         await page.waitForTimeout(110)
         const extra = await page.evaluate(
           () => document.documentElement.scrollWidth - innerWidth,
@@ -379,7 +430,9 @@ async function test() {
     }
     for (const i of [1, 2, 3]) {
       await page.goto(url2 + '#lesson/' + i)
-      await page.waitForSelector('#readerNav a.current[href="#lesson/' + i + '"]')
+      await page.waitForSelector(
+        '#readerNav a.current[href="#lesson/' + i + '"]',
+      )
       await click('#complete')
       await has('取消标记')
       if (i === 1) continue

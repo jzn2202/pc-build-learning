@@ -6,6 +6,7 @@ import {
   applyParts,
   historyActions,
 } from './layout.js'
+import { peak } from './foundations.js'
 import {
   $,
   course,
@@ -73,7 +74,7 @@ export function lab() {
   )
 }
 
-export async function bindLab() {
+export async function bindLab(plan = null) {
   const root = $('#lab')
   let data
   try {
@@ -90,19 +91,40 @@ export async function bindLab() {
   const { fields, items, scenarios } = data
   const model = (id) => items.find((i) => i.id === id)
   const exercise = state.current === 'cpu' ? null : course()
+  const needs = plan?.value
+  const memory = needs && peak(needs)
   let revision = 0
   function draw() {
     const task = exercise?.practice,
-      draftId = exercise?.id || scenario
+      draftId = plan ? 'plan/' + plan.revision : exercise?.id || scenario
     const [name, goal, budget, parts] = task
       ? [task.label, task.description, task.budget, task.parts]
-      : scenarios[scenario]
+      : plan
+        ? [
+            '需求单 · 游戏与虚拟机',
+            '已带入预算、外设费用和显示目标。更换内存时会复查这份需求单的峰值。更改工作台条件不会改写原需求单，保存和导出方案会包含这份需求单。',
+            needs.budget,
+            scenarios.graphics[3],
+          ]
+        : scenarios[scenario]
     if (!drafts.has(draftId))
       drafts.set(draftId, {
         parts: { ...parts },
         budget,
         kits: true,
         version,
+        ...(plan
+          ? {
+              layout: {
+                study_plan: needs,
+                reused: {},
+                fans: 1,
+                monitor: needs.monitor,
+                peripherals: needs.peripherals,
+                workload: 'gaming',
+              },
+            }
+          : {}),
         ...(task ? { course: exercise.id } : {}),
       })
     const draft = drafts.get(draftId)
@@ -110,12 +132,14 @@ export async function bindLab() {
   ${
     task
       ? `<div id="exerciseHint" class="outcome">${exercise.passed ? '已完成本课实践，可再次练习。' : '只需更换本课配件，通过检查后保存方案即可完成实践。'}</div>`
-      : `<div class="scenario-list">${Object.entries(scenarios)
-          .map(
-            ([k, [title]], i) =>
-              `<button data-scenario="${k}" aria-pressed="${scenario === k}"><span class="tile">${icon(presets[i], 20)}</span><span>${esc(title)}<small>${['检查显示输出', '比较组合报价', '排查安装冲突', '识别证据缺口'][i]}</small></span></button>`,
-          )
-          .join('')}</div>`
+      : plan
+        ? `<div class="outcome plan-back">${link('foundations', '返回需求单', 'more')}<span>${esc(needs.game.trim() || '游戏与画质待确认')} · 内存峰值${memory === null ? '待确认' : memory + ' GB'}</span></div>`
+        : `<div class="scenario-list">${Object.entries(scenarios)
+            .map(
+              ([k, [title]], i) =>
+                `<button data-scenario="${k}" aria-pressed="${scenario === k}"><span class="tile">${icon(presets[i], 20)}</span><span>${esc(title)}<small>${['检查显示输出', '比较组合报价', '排查安装冲突', '识别证据缺口'][i]}</small></span></button>`,
+            )
+            .join('')}</div>`
   }
   <div class="split"><div class="stack">
   <section class="panel box"><div class="section"><h2>${esc(name)}</h2><button id="resetLab" class="more">重置本题</button></div>
@@ -174,7 +198,8 @@ export async function bindLab() {
         save.disabled = find.disabled = trial.disabled = false
         trial.onclick = () =>
           previewChange(draft, fields, items, summary, draw, data.gpu_groups)
-        find.onclick = () => searchDialog(draft, fields, model, result, draw)
+        find.onclick = () =>
+          searchDialog(draft, fields, model, result, draw, draftId)
       } catch (e) {
         if (req === revision) box.textContent = e.message
       }
@@ -289,7 +314,7 @@ export async function bindLab() {
   draw()
 }
 
-function searchDialog(draft, fields, model, original, redraw) {
+function searchDialog(draft, fields, model, original, redraw, draftId) {
   const name = (k) => esc(fields[k].name)
   const details = (counts) =>
     Object.entries(counts)
@@ -302,7 +327,7 @@ function searchDialog(draft, fields, model, original, redraw) {
    .filter((k) => draft.parts[k])
    .map(
      (k) =>
-       `<label><input type="checkbox" value="${k}" ${$('#pick-' + k).disabled ? 'checked disabled' : k === 'cpu' || (scenario === 'fit' && k === 'case') ? 'checked' : ''}>${name(k)}</label>`,
+       `<label><input type="checkbox" value="${k}" ${$('#pick-' + k).disabled ? 'checked disabled' : k === 'cpu' || (draftId === 'fit' && k === 'case') ? 'checked' : ''}>${name(k)}</label>`,
    )
    .join('')}</div>
  <button id="runSearch" class="btn primary full">查找并比较</button><div class="lab-found" aria-live="polite"></div>`,

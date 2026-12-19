@@ -101,6 +101,7 @@ export function library() {
   const resume = last.records.progress
   return `<div class="heading"><div><h1>硬件课程</h1><p>共 ${list.length} 门课，每门课独立记录进度与笔记。</p></div>
  ${resume ? link(lessonPath(progress(last.id).section, last.id), '继续学习 · ' + esc(last.name) + icon('arrow-right', 16), 'btn primary') : ''}</div>
+ <div class="panel guide-entry">${row('foundations', '整机基础 · 游戏与虚拟机', 'boxes', state.plan ? '查看已保存的需求单，继续整机选配' : '从一份需求单开始，算预算、估内存，再看八类配件如何搭配')}</div>
  <div class="subject-filters" aria-label="课程筛选">${[
    ['all', '全部课程'],
    ['started', '学习中'],

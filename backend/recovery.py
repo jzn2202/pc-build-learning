@@ -11,10 +11,10 @@ from tempfile import TemporaryDirectory
 
 from .store import database, initialize
 from .catalog import DATA, Catalog, current, canonical
-from .domain import Draft
+from .domain import Draft, StudyPlan
 from .curriculum import COURSES, CONTENT
 
-APP_VERSION = "0.3.2"
+APP_VERSION = "0.4.0-dev"
 TABLES = ("settings", "records", "events", "lab_imports", "lab_builds")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -50,6 +50,9 @@ def check(db):
     if schema(db) == 1:
         return
     for kind, course, raw in db.execute("SELECT kind,key,value FROM records"):
+        if (kind, course) == ("plan", "foundations"):
+            StudyPlan.model_validate_json(raw)
+            continue
         if course not in COURSES:
             raise ValueError("学习记录的课程不存在")
         v = json.loads(raw)
@@ -81,7 +84,8 @@ def check(db):
 def summary(db):
     if schema(db) == 1:
         return dict(notes=0, attempts=0, builds=0, lab=0, catalog=0)
-    return dict(notes=db.execute("SELECT count(*) FROM records WHERE kind LIKE 'note%'").fetchone()[0],
+    return dict(plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[0],
+                notes=db.execute("SELECT count(*) FROM records WHERE kind LIKE 'note%'").fetchone()[0],
                 attempts=db.execute("SELECT count(*) FROM events WHERE kind='quiz'").fetchone()[0],
                 builds=db.execute("SELECT count(*) FROM events WHERE kind='build'").fetchone()[0],
                 lab=db.execute("SELECT count(*) FROM lab_builds").fetchone()[0] if schema(db) >= 3 else 0,
@@ -150,7 +154,7 @@ class Recovery:
         if not isinstance(meta, dict) or meta.get("resources") != resources(legacy):
             raise ValueError("备份清单或课程、教学包版本不匹配，请核对原始程序文件。")
         if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
-                or meta["app"] not in ("0.3.0", "0.3.1", APP_VERSION)):
+                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", APP_VERSION)):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:

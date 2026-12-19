@@ -40,7 +40,7 @@ export function home() {
       <div class="actions">${link(lessonPath(current.section, cid), (started ? '继续学习' : '开始学习') + icon('arrow-right', 17), 'btn white')}${link('bench', icon('wrench', 17) + '装机工作台', 'btn ghost')}</div>
     </div>
   </section>
-  <div class="section spaced"><h2>认识八大配件</h2>${link('wiki', '硬件百科' + icon('arrow-right', 16), 'more')}</div>
+  <div class="section spaced"><h2>认识八大配件</h2><div class="actions">${link('foundations', '整机基础', 'more')}${link('wiki', '硬件百科' + icon('arrow-right', 16), 'more')}</div></div>
   ${grid()}
   <div class="dash">
    <section class="panel box"><div class="section"><h2>实用工具</h2>${link('tools', '全部工具' + icon('chevron-right', 15), 'more')}</div>

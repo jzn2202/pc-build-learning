@@ -90,6 +90,22 @@ class Diagnostics(TestCase):
         self.assertEqual(self.inspect(workload="gaming")["D12.task"]["status"], "unknown")
         self.assertIn("模拟", self.inspect(workload="render")["D12.task"]["reason"])
 
+    def test_mixed_plan_capacity(self):
+        plan = dict(budget=8000, peripherals=700, game="", monitor="unknown", timing="together", machines=2)
+
+        def result(**changes):
+            return self.inspect(study_plan={**plan, **changes})["D13.plan"]
+
+        self.assertNotIn("D13.plan", self.inspect())
+        self.assertEqual(result()["status"], "pass")
+        self.assertIn("30 GB", result()["reason"])
+        self.assertEqual(result(machines=3)["status"], "fail")
+        self.assertIn("20 GB", result(timing="alternate")["reason"])
+        self.assertEqual(result(timing="unknown")["status"], "unknown")
+        self.assertEqual(result(machines=None)["status"], "unknown")
+        self.cat.items["d5"].specs["capacity"].status = "estimate"
+        self.assertEqual(result()["status"], "unknown")
+
     def test_t09_invalid_bundle(self):
         old = evaluate(self.cat, self.selection())
         self.cat.pack.quotes = [q for q in self.cat.pack.quotes if "m4" not in q.items]
