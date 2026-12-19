@@ -168,7 +168,8 @@ class LocalTests(TestCase):
         card["raw"] = "350"
         blocked = self.post("imports/preview", seal(data))
         self.assertTrue(blocked["blocked"])
-        self.assertEqual([x["name"] for x in blocked["scenarios"] if not x["ok"]],["独显装机"])
+        self.assertEqual([x["name"] for x in blocked["scenarios"] if not x["ok"]],
+                         ["独显装机", "显卡 GPU · 实践", "电源 PSU · 实践"])
         card["value"] = 290
         card["raw"] = "290"
         ticket = self.post("imports/preview", seal(data))

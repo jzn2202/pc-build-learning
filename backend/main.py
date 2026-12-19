@@ -1,5 +1,6 @@
 from pathlib import Path
-from typing import Literal, get_args
+from typing import Literal
+import time
 import asyncio
 import json
 import os
@@ -8,7 +9,7 @@ import secrets
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from markdown_it import MarkdownIt
+from .curriculum import COURSES
 from pydantic import BaseModel, Field
 
 from .maintenance import register
@@ -17,7 +18,6 @@ from .store import database, initialize
 from .domain import Draft, CPUS, diagnose
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTENT = ROOT / "courses"
 
 
 class Settings(BaseModel):
@@ -33,7 +33,7 @@ class Note(Record):
 
 
 class Progress(Record):
-    section: int = Field(ge=0, le=30)
+    section: int = Field(ge=0, le=3)
     offset: int = Field(ge=0, le=200000)
     completed: bool
 
@@ -41,10 +41,6 @@ class Progress(Record):
 class Reading(Record):
     offset: int = Field(ge=0, le=200000)
     completed: bool
-
-
-SectionId = Literal["cores", "clock", "benchmark", "platform"]
-SECTION_IDS = get_args(SectionId)
 
 
 class Edit(Record):
@@ -58,18 +54,10 @@ class Save(BaseModel):
 
 
 class Answer(BaseModel):
+    course: str = "cpu"
     question: int = Field(ge=0)
     choice: int = Field(ge=0)
     event_id: str = Field(min_length=8, max_length=80)
-
-
-def lesson():
-    md = MarkdownIt("commonmark", {"html": False}).enable("table")
-    sections = []
-    for part in (CONTENT / "cpu.md").read_text("utf8").split("\n## "):
-        title, _, body = part.removeprefix("## ").partition("\n")
-        sections.append(dict(id=SECTION_IDS[len(sections)], title=title.strip(), html=md.render(body)))
-    return sections
 
 
 def create_app(folder: Path, instance=None, port=8765):
@@ -81,8 +69,6 @@ def create_app(folder: Path, instance=None, port=8765):
     instance = instance or secrets.token_hex(16)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api = APIRouter(prefix="/api/v1")
-    sections = lesson()
-    questions = json.loads((CONTENT / "quiz.json").read_text("utf8"))
     with database(path) as db:
         app.state.generation = db.execute("SELECT generation FROM settings").fetchone()[0]
     host = f"127.0.0.1:{port}"
@@ -115,14 +101,23 @@ def create_app(folder: Path, instance=None, port=8765):
     @api.get("/state")
     def state():
         with database(path) as db:
-            records = {r["kind"]: dict(value=json.loads(r["value"]), revision=r["revision"])
-                       for r in db.execute("SELECT * FROM records WHERE key='cpu'")}
+            library = {key: dict(course, records={}, passed=False) for key, course in COURSES.items()}
+            for r in db.execute("SELECT * FROM records"):
+                if r["key"] in library:
+                    library[r["key"]]["records"][r["kind"]] = dict(value=json.loads(r["value"]),
+                                                                     revision=r["revision"])
+            for r in db.execute("SELECT snapshot FROM lab_builds"):
+                snapshot = json.loads(r[0])
+                course = snapshot.get("course")
+                if course in library and snapshot.get("passed"):
+                    library[course]["passed"] = True
+            records = library["cpu"]["records"]
             events = [dict(kind=r["kind"], created=r["created"], id=r["event_id"], **json.loads(r["payload"]))
                       for r in db.execute("SELECT * FROM events ORDER BY seq DESC")]
             theme, generation = db.execute("SELECT theme,generation FROM settings").fetchone()
         draft = Draft(**records.get("draft", {}).get("value", {}))
-        return dict(theme=theme, records=records, events=events, sections=sections,
-                    questions=questions, generation=generation, cpus=CPUS,
+        return dict(theme=theme, records=records, events=events, library=library,
+                    sections=library["cpu"]["sections"], questions=library["cpu"]["questions"], generation=generation, cpus=CPUS,
                     draft=draft, report=diagnose(draft))
 
     @api.patch("/settings")
@@ -131,10 +126,12 @@ def create_app(folder: Path, instance=None, port=8765):
             db.execute("UPDATE settings SET theme=?", (settings.theme,))
         return settings
 
-    def update(kind, obj, value):
+    def update(kind, obj, value, course="cpu"):
+        if course not in COURSES:
+            raise HTTPException(422, "未知课程")
         with database(path, write=True) as db:
-            prev = db.execute("SELECT revision, value FROM records WHERE kind=? AND key='cpu'",
-                              (kind,)).fetchone()
+            prev = db.execute("SELECT revision, value FROM records WHERE kind=? AND key=?",
+                              (kind, course)).fetchone()
             if obj.base_revision != (prev["revision"] if prev else 0):
                 raise HTTPException(409, "另一页面已保存更改。请复制当前输入，再刷新对照。")
             if callable(value):
@@ -145,40 +142,49 @@ def create_app(folder: Path, instance=None, port=8765):
                 if "readings" in previous and "readings" not in value:
                     raise HTTPException(409, "课程已更新，请刷新页面后继续。")
             rev = obj.base_revision + 1
-            db.execute("""INSERT INTO records(kind,key,value,revision) VALUES(?,'cpu',?,?)
+            db.execute("""INSERT INTO records(kind,key,value,revision) VALUES(?,?,?,?)
                           ON CONFLICT(kind,key) DO UPDATE SET value=excluded.value,
                           revision=excluded.revision,updated=CURRENT_TIMESTAMP""",
-                       (kind, json.dumps(value), rev))
+                       (kind, course, json.dumps(value), rev))
             if kind == "draft":
                 old = json.loads(prev["value"]) if prev else Draft().model_dump()
                 if (old["cpu"], old["bios"]) != (value["cpu"], value["bios"]):
                     add_event(db, f"step-{rev}", "step", dict(draft=value, report=diagnose(Draft(**value))))
         return dict(value=value, revision=rev)
 
-    @api.put("/notes/cpu")
-    def note(obj: Note):
-        return update("note", obj, obj.text)
+    def section_ids(course, section_id):
+        ids = [s["id"] for s in COURSES.get(course, {}).get("sections", [])]
+        if section_id not in ids:
+            raise HTTPException(422, "未找到对应课程章节")
+        return ids
 
-    @api.put("/notes/cpu/{section_id}")
-    def section_note(section_id: SectionId, obj: Note):
-        return update("note-" + section_id, obj, obj.text)
+    @api.put("/notes/{course}")
+    def note(course: str, obj: Note):
+        return update("note", obj, obj.text, course)
 
-    @api.put("/reading/cpu/{section_id}")
-    def reading(section_id: SectionId, obj: Reading):
+    @api.put("/notes/{course}/{section_id}")
+    def section_note(course: str, section_id: str, obj: Note):
+        section_ids(course, section_id)
+        return update("note-" + section_id, obj, obj.text, course)
+
+    @api.put("/reading/{course}/{section_id}")
+    def reading(course: str, section_id: str, obj: Reading):
+        ids = section_ids(course, section_id)
+
         def merge(previous):
             readings = previous.get("readings", {})
             # Preserve the previous whole-lesson reading mark and last scroll position.
             if "readings" not in previous:
-                for i, slug in enumerate(SECTION_IDS):
+                for i, slug in enumerate(ids):
                     if previous.get("completed") or previous.get("section") == i:
                         readings[slug] = dict(completed=previous.get("completed", False),
                                               offset=previous.get("offset", 0) if previous.get("section") == i else 0)
             readings[section_id] = dict(offset=obj.offset, completed=obj.completed)
-            return dict(section=SECTION_IDS.index(section_id),
+            return dict(section=ids.index(section_id), visited=time.time_ns() // 1000,
                           offset=obj.offset, readings=readings,
-                          completed=all(readings.get(s, {}).get("completed") for s in SECTION_IDS))
+                          completed=all(readings.get(s, {}).get("completed") for s in ids))
 
-        return update("progress", obj, merge)
+        return update("progress", obj, merge, course)
 
     @api.put("/progress/cpu")
     def progress(obj: Progress):
@@ -214,11 +220,13 @@ def create_app(folder: Path, instance=None, port=8765):
 
     @api.post("/attempts")
     def attempt(obj: Answer):
+        questions = COURSES.get(obj.course, {}).get("questions", [])
         if obj.question >= len(questions) or obj.choice >= len(questions[obj.question]["options"]):
             raise HTTPException(422, "题目或选项不存在")
         question = questions[obj.question]
         data = dict(question=obj.question, choice=obj.choice, title=question["title"],
-                    correct=question["answer"] == obj.choice, version="cpu-v1",
+                    correct=question["answer"] == obj.choice, version=obj.course+"-v1",
+                    course=obj.course, question_id=question["id"],
                     selected=question["options"][obj.choice], explanation=question["explanation"])
         with database(path, write=True) as db:
             add_event(db, "quiz-" + obj.event_id, "quiz", data)

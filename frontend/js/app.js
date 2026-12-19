@@ -4,6 +4,9 @@ import {
   $,
   api,
   state,
+  course,
+  coursePath,
+  lessonPath,
   icon,
   routes,
   hardware,
@@ -15,7 +18,7 @@ import {
   empty,
 } from './shared.js'
 import { home, grid, topics, wiki } from './home.js'
-import { courses, bindCourse } from './course.js'
+import { library, courses, bindCourse } from './course.js'
 import { lesson, studyBindings, mine, quiz, bindQuiz } from './learning.js'
 import { bench, bindBench, snapshot, calc, bindCalc } from './work.js'
 
@@ -31,12 +34,16 @@ function menu(show) {
   $('#sidebar').inert = !show && matchMedia('(max-width:950px)').matches
 }
 function nav() {
+  const destination = (id) =>
+    state.current !== 'cpu' && ['mine', 'quiz'].includes(id)
+      ? id + '/' + state.current
+      : id
   $('#sidebar').innerHTML =
     `<a class="brand" href="#home"><span>${icon('cpu', 25)}</span>装机配置学习</a>
     <nav>${Object.entries(routes)
       .map(
         ([id, [title, ic]], i) =>
-          `${{ 0: '<small>学习导航</small>', 4: '<small>装机与实践</small>', 8: '<small>个人中心</small>' }[i] || ''}<a href="#${id}" ${active === id ? 'aria-current="page"' : ''}>${icon(ic, 20)}${title}</a>`,
+          `${{ 0: '<small>学习导航</small>', 4: '<small>装机与实践</small>', 8: '<small>个人中心</small>' }[i] || ''}<a href="#${destination(id)}" ${active === id ? 'aria-current="page"' : ''}>${icon(ic, 20)}${title}</a>`,
       )
       .join('')}</nav>
     <div class="local">${icon('monitor-check', 18)}本地运行<span>离线可用</span></div>`
@@ -70,12 +77,21 @@ function search() {
   )
   const targets = [
     ...Object.entries(routes).map(([k, [t, ic]]) => [k, t, ic, '导航']),
-    ...state.sections.map((s, i) => [
-      'lesson/' + i,
-      s.title,
-      'book-open',
-      'CPU 课程',
-      s.html.replace(/<[^>]*>/g, ''),
+    ...Object.values(state.library).flatMap((c) => [
+      [
+        coursePath('', c.id),
+        c.name + ' · ' + c.title,
+        'book-open',
+        '系统课程',
+        c.goal,
+      ],
+      ...c.sections.map((s, i) => [
+        lessonPath(i, c.id),
+        s.title,
+        'book-open',
+        c.name + ' 课程',
+        s.html.replace(/<[^>]*>/g, ''),
+      ]),
     ]),
     ...hardware.map(([t, sub, use, params], i) => [
       'part/' + i,
@@ -155,7 +171,18 @@ async function render() {
   if (id !== renderId) return
   cleanup = null
   $('#modal').close()
-  let [key, val] = location.hash.slice(1).split('/')
+  let [key, val, sub] = location.hash.slice(1).split('/')
+  const scoped =
+    ['courses', 'lesson', 'quiz', 'mine', 'lab'].includes(key) &&
+    Object.hasOwn(state.library, val)
+  state.current = scoped ? val : 'cpu'
+  if (scoped) val = sub
+  state.sections = course().sections
+  state.questions = course().questions
+  const showLibrary =
+    key === 'courses' &&
+    !scoped &&
+    !['tasks', 'resources', 'notes', 'records'].includes(val)
   let i = val === undefined ? undefined : Number(val)
   if (key === 'saved')
     i = state.events
@@ -163,7 +190,7 @@ async function render() {
       .findIndex((e) => e.id === val)
   const pages = {
     home,
-    courses,
+    courses: showLibrary ? library : courses,
     lesson,
     scenes: topics,
     wiki: () => wiki(),
@@ -215,6 +242,8 @@ async function render() {
   theme(state.theme)
   if (key === 'courses') bindCourse()
   if (key === 'lesson' || key === 'mine') cleanup = studyBindings(key, i)
+  if ($('#selectCourse'))
+    $('#selectCourse').onchange = (e) => (location.hash = e.target.value)
   if (key === 'quiz') bindQuiz(i)
   if (key === 'lab') bindLab()
   if (key === 'settings') bindMaintenance()
@@ -224,6 +253,7 @@ async function render() {
 async function init() {
   try {
     Object.assign(state, await api('state'))
+    state.records = state.library.cpu.records
     history.scrollRestoration = 'manual'
     await render()
   } catch (e) {

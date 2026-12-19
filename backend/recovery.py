@@ -12,8 +12,9 @@ from tempfile import TemporaryDirectory
 from .store import database, initialize
 from .catalog import DATA, Catalog, current, canonical
 from .domain import Draft
+from .curriculum import COURSES, CONTENT
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.3.1"
 TABLES = ("settings", "records", "events", "lab_imports", "lab_builds")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -23,9 +24,11 @@ def digest(path):
         return file_digest(f, "sha256").hexdigest()
 
 
-def resources():
+def resources(legacy=False):
     files = [DATA / "fields.json", DATA / "teaching.json",
              ROOT / "courses" / "cpu.md", ROOT / "courses" / "quiz.json"]
+    if not legacy:
+        files.extend([CONTENT / "index.json", *(CONTENT / f"{key}.md" for key in COURSES if key != "cpu")])
     # A checkout using CRLF has the same course and catalog as an LF checkout.
     return {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
 
@@ -46,17 +49,19 @@ def check(db):
         raise ValueError("缺少本机设置")
     if schema(db) == 1:
         return
-    for kind, raw in db.execute("SELECT kind,value FROM records"):
+    for kind, course, raw in db.execute("SELECT kind,key,value FROM records"):
+        if course not in COURSES:
+            raise ValueError("学习记录的课程不存在")
         v = json.loads(raw)
         if kind == "draft":
             Draft.model_validate(v)
-        elif kind == "progress" and (not isinstance(v, dict) or v.get("section") not in range(4)):
+        elif kind == "progress" and (not isinstance(v, dict) or v.get("section") not in range(len(COURSES[course]["sections"]))):
             raise ValueError("阅读章节引用无效")
         elif kind.startswith("note") and not isinstance(v, str):
             raise ValueError("笔记格式错误")
     for kind, raw in db.execute("SELECT kind,payload FROM events"):
         v = json.loads(raw)
-        if kind == "quiz" and v.get("question") not in range(4):
+        if kind == "quiz" and v.get("question") not in range(len(COURSES.get(v.get("course", "cpu"), {}).get("questions", []))):
             raise ValueError("题目引用无效")
         if kind in ("step", "build"):
             Draft.model_validate(v["draft"])
@@ -113,7 +118,7 @@ class Recovery:
                 check(out)
                 info = dict(id=key, app=APP_VERSION, schema=version, reason=reason,
                             created=datetime.now(timezone.utc).isoformat(), counts=summary(out),
-                            content="cpu-v1", resources=resources(),
+                            content="hardware-v1", resources=resources(),
                             size=target.stat().st_size, sha256=digest(target))
             (target.parent / "manifest.json").write_text(canonical(info), encoding="utf8")
             target.parent.rename(self.folder / key)
@@ -141,10 +146,11 @@ class Recovery:
             raise ValueError("无效的备份编号")
         meta = json.loads((directory / "manifest.json").read_text("utf8"))
         src = directory / "snapshot.sqlite3"
-        if not isinstance(meta, dict) or meta.get("resources") != resources():
+        legacy = isinstance(meta, dict) and meta.get("app") == "0.3.0"
+        if not isinstance(meta, dict) or meta.get("resources") != resources(legacy):
             raise ValueError("备份清单或课程、教学包版本不匹配，请核对原始程序文件。")
-        if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != "cpu-v1"
-                or meta["app"] != APP_VERSION):
+        if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
+                or meta["app"] not in ("0.3.0", APP_VERSION)):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:

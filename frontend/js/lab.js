@@ -1,4 +1,17 @@
-import { $, api, art, esc, icon, link, popup, toast, when } from './shared.js'
+import {
+  $,
+  course,
+  coursePath,
+  state,
+  api,
+  art,
+  esc,
+  icon,
+  link,
+  popup,
+  toast,
+  when,
+} from './shared.js'
 
 const kinds = ['cpu', 'gpu', 'board', 'ram', 'disk', 'psu', 'cooler', 'case']
 const titles = {
@@ -30,7 +43,7 @@ function summary(report) {
  <h2>${price.missing.length ? '已知小计' : '整机费用'}</h2>
  <div class="cost">${money(price.fen)}</div>
  <small>${esc(report.date)} · 教学报价</small>
- ${price.missing.length ? `<p class="lab-warn">缺价：${esc(price.missing.join('、'))}</p>` : `<p>${esc(checks.at(-1).reason)}</p>`}
+ ${price.missing.length ? `<p class="lab-warn">缺价：${esc(price.missing.join('、'))}</p>` : `<p>${esc(checks.find((c) => c.rule === 'D14.budget').reason)}</p>`}
  <details><summary>费用明细 · ${price.lines.length} 笔</summary>
  ${price.lines.map((q) => `<div class="row"><span class="grow">${q.models.length > 1 ? '套餐 · ' : ''}${esc(q.models.join(' + '))}<small>${esc(q.day)} · ${esc(q.id)}</small></span>${money(q.fen)}</div>`).join('')}</details></section>
  <section class="panel box"><h2>选配检查</h2>
@@ -38,12 +51,14 @@ function summary(report) {
  ${issues.map(row).join('')}
  <details><summary>通过或不适用 · ${others.length} 项</summary>${others.map(row).join('')}</details>
  <small class="limits">只检查列出的项目，未验证通道共享、实际性能、噪声及全部安装条件。结果仅供练习。</small>
- ${link('lesson/3', '回看插槽与固件 ' + icon('arrow-right', 15), 'more chapter')}</section>`
+ ${link(state.current === 'cpu' ? 'lesson/3' : coursePath(), state.current === 'cpu' ? '回看插槽与固件 ' : '返回本课 ' + icon('arrow-right', 15), 'more chapter')}</section>`
 }
 
 export function lab() {
   return (
-    benchTabs(true) +
+    (state.current === 'cpu'
+      ? benchTabs(true)
+      : `<div class="library-back">${link(coursePath(), icon('chevron-left', 16) + '返回' + esc(course().name), 'more')}${link('lab', '自由练习', 'more')}</div>`) +
     `<div id="lab" class="stack"><p>正在读取本机教学数据…</p></div>`
   )
 }
@@ -64,28 +79,43 @@ export async function bindLab() {
   }
   const { fields, items, scenarios } = data
   const model = (id) => items.find((i) => i.id === id)
+  const exercise = state.current === 'cpu' ? null : course()
   let revision = 0
   function draw() {
-    const [name, goal, budget, parts] = scenarios[scenario]
-    if (!drafts.has(scenario))
-      drafts.set(scenario, { parts: { ...parts }, budget, kits: true, version })
-    const draft = drafts.get(scenario)
-    root.innerHTML = `<div class="section"><h1>整机选配</h1><button id="saveLab" class="btn primary" disabled>${icon('save', 17)}保存方案</button></div>
-  <div class="scenario-list">${Object.entries(scenarios)
-    .map(
-      ([k, [title]], i) =>
-        `<button data-scenario="${k}" aria-pressed="${scenario === k}"><span class="tile">${icon(presets[i], 20)}</span><span>${esc(title)}<small>${['检查显示输出', '比较组合报价', '排查安装冲突', '识别证据缺口'][i]}</small></span></button>`,
-    )
-    .join('')}</div>
+    const task = exercise?.practice,
+      draftId = exercise?.id || scenario
+    const [name, goal, budget, parts] = task
+      ? [task.label, task.description, task.budget, task.parts]
+      : scenarios[scenario]
+    if (!drafts.has(draftId))
+      drafts.set(draftId, {
+        parts: { ...parts },
+        budget,
+        kits: true,
+        version,
+        ...(task ? { course: exercise.id } : {}),
+      })
+    const draft = drafts.get(draftId)
+    root.innerHTML = `<div class="section"><h1>${task ? esc(exercise.name) + ' · 课后实践' : '整机选配'}</h1><button id="saveLab" class="btn primary" disabled>${icon('save', 17)}保存方案</button></div>
+  ${
+    task
+      ? `<div id="exerciseHint" class="outcome">${exercise.passed ? '已完成本课实践，可再次练习。' : '只需更换本课配件，通过检查后保存方案即可完成实践。'}</div>`
+      : `<div class="scenario-list">${Object.entries(scenarios)
+          .map(
+            ([k, [title]], i) =>
+              `<button data-scenario="${k}" aria-pressed="${scenario === k}"><span class="tile">${icon(presets[i], 20)}</span><span>${esc(title)}<small>${['检查显示输出', '比较组合报价', '排查安装冲突', '识别证据缺口'][i]}</small></span></button>`,
+          )
+          .join('')}</div>`
+  }
   <div class="split"><div class="stack">
   <section class="panel box"><div class="section"><h2>${esc(name)}</h2><button id="resetLab" class="more">重置本题</button></div>
   <p>${esc(goal)}</p><small>虚构型号 · BIOS V3 · 标准风冷布局 · 单屏 HDMI 直连</small>
-  <div class="lab-options"><label>整机预算（元）<input id="labBudget" type="number" required min="0" max="9999999" value="${draft.budget}"></label>
-  <label><input type="checkbox" id="labKits" ${draft.kits ? 'checked' : ''}>优先采用更低的套餐价</label></div>
-  ${kinds
+  <div class="lab-options"><label>整机预算（元）<input id="labBudget" ${task ? 'disabled' : ''} type="number" required min="0" max="9999999" value="${draft.budget}"></label>
+  <label><input type="checkbox" id="labKits" ${task ? 'disabled' : ''} ${draft.kits ? 'checked' : ''}>优先采用更低的套餐价</label></div>
+  ${(task ? [exercise.id, ...kinds.filter((k) => k !== exercise.id)] : kinds)
     .map(
       (k, i) =>
-        `<div class="row lab-item">${art(i)}<label for="pick-${k}">${esc(fields[k].name)}</label><select id="pick-${k}" data-kind="${k}">${k === 'gpu' ? '<option value="">不装独显</option>' : ''}${items
+        `<div class="row lab-item">${art(kinds.indexOf(k))}<label for="pick-${k}">${esc(fields[k].name)}</label><select id="pick-${k}" data-kind="${k}" ${task && k !== exercise.id ? 'disabled' : ''}>${k === 'gpu' && exercise?.id !== 'gpu' ? '<option value="">不装独显</option>' : ''}${items
           .filter((v) => v.category === k)
           .map(
             (v) =>
@@ -96,8 +126,8 @@ export async function bindLab() {
           )}</select><button data-info="${k}" class="more">规格</button></div>`,
     )
     .join('')}
-  <div class="lab-search"><button class="btn soft" id="findParts" disabled>${icon('search', 16)}查找组合</button><small>可锁定配件，按总价比较方案。刷新前请保存需要回看的方案。</small></div></section>
-  <section class="panel box"><h2>整机方案记录</h2><div id="labSaved"></div></section></div>
+  <div class="lab-search" ${task ? 'hidden' : ''}><button class="btn soft" id="findParts" disabled>${icon('search', 16)}查找组合</button><small>可锁定配件，按总价比较方案。刷新前请保存需要回看的方案。</small></div></section>
+  <section class="panel box"><h2>${task ? '本课实践记录' : '整机方案记录'}</h2><div id="labSaved"></div></section></div>
   <div class="side" id="labReport" aria-live="polite"></div></div>`
     const box = $('#labReport'),
       save = $('#saveLab'),
@@ -111,11 +141,17 @@ export async function bindLab() {
       }
       draft.budget = Number($('#labBudget').value)
       draft.kits = $('#labKits').checked
-      for (const k of kinds) draft.parts[k] = $('#pick-' + k).value || null
+      for (const k of kinds)
+        if (!task || k === exercise.id)
+          draft.parts[k] = $('#pick-' + k).value || null
       try {
         const result = await api('lab/check', 'POST', draft)
         if (req !== revision || !box.isConnected) return
         box.innerHTML = summary(result)
+        if (task && !exercise.passed)
+          $('#exerciseHint').textContent = result.passed
+            ? '已满足练习条件，保存方案即可完成本课实践。'
+            : '请更换本课配件，查看选配检查。保存未通过的方案可供复盘。'
         save.disabled = find.disabled = false
         find.onclick = () => searchDialog(draft, fields, model, result, draw)
       } catch (e) {
@@ -133,7 +169,7 @@ export async function bindLab() {
         }),
     )
     $('#resetLab').onclick = () => {
-      drafts.delete(scenario)
+      drafts.delete(draftId)
       draw()
     }
     root.querySelectorAll('[data-info]').forEach(
@@ -167,9 +203,12 @@ export async function bindLab() {
         }),
     )
     function list() {
+      const savedEntries = exercise
+        ? data.saved.filter((e) => e.course === exercise.id)
+        : data.saved
       const dest = root.querySelector('#labSaved')
       dest.innerHTML =
-        data.saved
+        savedEntries
           .map(
             (entry, i) =>
               `<button class="row full" data-entry="${i}"><span class="grow">${esc(entry.name)}<small>${when(entry.created)} · 教学包 v${entry.selection.version}</small></span>${entry.report.price.missing.length ? '缺价 · ' : ''}${money(entry.report.price.fen)} ${icon('chevron-right', 16)}</button>`,
@@ -178,7 +217,7 @@ export async function bindLab() {
       dest.querySelectorAll('[data-entry]').forEach(
         (btn) =>
           (btn.onclick = () => {
-            const entry = data.saved[btn.dataset.entry]
+            const entry = savedEntries[btn.dataset.entry]
             popup(
               esc(entry.name),
               `<div class="lab-history">${kinds.map((k) => `<div class="row"><b class="grow">${esc(fields[k].name)}</b>${esc(entry.report.models[k])}</div>`).join('')}${summary(entry.report)}</div>`,
@@ -189,7 +228,7 @@ export async function bindLab() {
     save.onclick = () => {
       popup(
         '保存整机方案',
-        `<label>方案名称<input id="labName" maxlength="80" value="${esc(name)} · ${data.saved.length + 1}"></label><p>保存当前选件、预算、教学报价和检查结果。不会改变 CPU 课程任务。</p><button class="btn primary full" id="labCommit">确认保存</button>`,
+        `<label>方案名称<input id="labName" maxlength="80" value="${esc(name)} · ${data.saved.length + 1}"></label><p>保存当前选件、预算、教学报价和检查结果。${task ? '只计入当前课程的实践。' : '不计入课程实践。'}</p><button class="btn primary full" id="labCommit">确认保存</button>`,
       )
       $('#labCommit').onclick = async (e) => {
         const btn = e.currentTarget
@@ -197,7 +236,13 @@ export async function bindLab() {
         try {
           const name = $('#labName').value.trim()
           if (!name) throw Error('请填写方案名称')
-          await api('lab/save', 'POST', { ...draft, name })
+          const saved = await api('lab/save', 'POST', { ...draft, name })
+          if (exercise && saved.passed) {
+            exercise.passed = true
+            if (root.isConnected)
+              $('#exerciseHint').innerHTML =
+                `已完成本课实践。${link(coursePath('tasks'), '查看本课进度', 'more')}`
+          }
           data.saved = (await api('lab')).saved
           if (btn.isConnected) {
             $('#modal').close()

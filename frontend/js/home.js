@@ -1,6 +1,10 @@
 import { summary } from './course.js'
 import {
   icon,
+  lastCourse,
+  coursePath,
+  lessonPath,
+  quizPath,
   art,
   hardware,
   link,
@@ -21,14 +25,19 @@ export function grid() {
 }
 
 export function home() {
-  const started = state.records.progress
+  const c = lastCourse(),
+    cid = c.id,
+    current = progress(cid),
+    info = summary(cid),
+    errors = mistakes(cid)
+  const started = c.records.progress
   const saved = builds()
   return `<section class="hero">
     <div class="hero-text">
       <div class="tag">${icon('graduation-cap', 18)} ${started ? '继续学习' : '快速入门'}</div>
-      <h1>${started ? 'CPU 的核心、线程与频率' : '从认识硬件到独立搭配主机'}</h1>
-      <p>${started ? `上次读到 · ${esc(state.sections[progress().section].title)}` : '先读懂 CPU 参数，再为旧主板选一颗合适的处理器。'}</p>
-      <div class="actions">${link('lesson/' + progress().section, (started ? '继续学习' : '开始学习') + icon('arrow-right', 17), 'btn white')}${link('bench', icon('wrench', 17) + '装机工作台', 'btn ghost')}</div>
+      <h1>${started ? esc(c.title) : '从认识硬件到独立搭配主机'}</h1>
+      <p>${started ? `上次读到 · ${esc(c.sections[current.section].title)}` : '先读懂 CPU 参数，再为旧主板选一颗合适的处理器。'}</p>
+      <div class="actions">${link(lessonPath(current.section, cid), (started ? '继续学习' : '开始学习') + icon('arrow-right', 17), 'btn white')}${link('bench', icon('wrench', 17) + '装机工作台', 'btn ghost')}</div>
     </div>
   </section>
   <div class="section spaced"><h2>认识八大配件</h2>${link('wiki', '硬件百科' + icon('arrow-right', 16), 'more')}</div>
@@ -55,7 +64,7 @@ export function home() {
    </section>
   </div>
   <div class="section spaced"><h2>学习任务</h2>${link('mine', '我的学习' + icon('chevron-right', 15), 'more')}</div>
-  <section class="panel">${row('courses', 'CPU 的核心、线程、频率与性能', 'book-open', '已完成 ' + summary().done + ' / ' + summary().total + ' 个任务点')}${row(mistakes().length ? 'quiz/' + mistakes()[0] : 'quiz', '今日复习', 'history', mistakes().length ? mistakes().length + ' 道错题待复习' : '暂无待复习错题，可进入测验中心自测')}</section>`
+  <section class="panel">${row(coursePath('', cid), c.title, 'book-open', '已完成 ' + info.done + ' / ' + info.total + ' 个任务点')}${row(quizPath(errors[0] || 0, cid), c.name + ' · 复习', 'history', errors.length ? errors.length + ' 道错题待复习' : '暂无待复习错题，可进入测验中心自测')}</section>`
 }
 
 export function wiki(i) {
@@ -66,9 +75,10 @@ export function wiki(i) {
       `<section class="panel box spaced"><h2>型号资料</h2>${empty('正式型号库尚未入库。课程中的实测资料可在下方查阅。')}${row('lesson/2', 'Ryzen 5 7600 与 Ryzen 7 7700', 'cpu', '规格对照 · Cinebench R23 多核测试')}</section>`
     )
   const [name, sub, use, params, tip] = hardware[i]
+  const c = Object.values(state.library).find((x) => x.art === i)
   return (
     heading(name, sub, link('wiki', '返回百科')) +
-    `<div class="panel box article"><div class="itemhero">${art(i)}<div><h2>${use}</h2><p>${params}</p></div></div><h3>选购前要查什么？</h3><p>${tip}</p><h3>关联学习</h3>
+    `<div class="panel box article"><div class="itemhero">${art(i)}<div><h2>${use}</h2><p>${params}</p></div></div><h3>选购前要查什么？</h3><p>${tip}</p><h3>关联学习</h3>${row(coursePath('', c.id), c.title, 'book-open', '进入' + c.name + '课程')}
   ${i === 0 || i === 2 ? row('lesson/' + (i === 0 ? 0 : 3), 'CPU 与主板支持表', 'book-open') : ''}
   ${[1, 5, 6].includes(i) ? row('tool/2', '估算整机功耗', 'zap') : ''}
   ${i === 3 ? row('tool/0', '核算并发内存需求', 'memory-stick') : ''}

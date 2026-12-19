@@ -9,6 +9,7 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
+from .curriculum import assess, review_exercises
 from .catalog import Catalog, FIELDS, TABLES, canonical, current
 from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, review
 from .store import database
@@ -26,7 +27,11 @@ class Confirmation(BaseModel):
     sha256: str
 
 
-class SaveLab(Selection):
+class Exercise(Selection):
+    course: str | None = None
+
+
+class SaveLab(Exercise):
     name: str = Field(min_length=1, max_length=80)
 
 
@@ -114,9 +119,12 @@ def register(app, api, recovery):
         return cat, evaluate(cat, selection)
 
     @api.post("/lab/check")
-    def evaluate_lab(selection: Selection):
+    def evaluate_lab(selection: Exercise):
         with database(path) as db:
-            return inspect(db, selection)[1]
+            cat, report = inspect(db, selection)
+        if selection.course:
+            report["passed"] = assess(selection.course, selection, report, cat)
+        return report
 
     @api.post("/lab/search")
     def search_lab(selection: Search):
@@ -130,13 +138,15 @@ def register(app, api, recovery):
             raise ValueError("请填写方案名")
         with database(path, write=True) as db:
             cat, report = inspect(db, obj)
-            snapshot = dict(selection=obj.model_dump(exclude={"name"}), report=report,
+            passed = assess(obj.course, obj, report, cat) if obj.course else False
+            snapshot = dict(selection=obj.model_dump(exclude={"name", "course"}), report=report,
+                            course=obj.course, passed=passed,
                             products=[cat.items[i].model_dump(mode="json") for i in obj.parts.values() if i],
                             sources=[s.model_dump(mode="json") for s in cat.pack.sources])
             key = secrets.token_hex(16)
             db.execute("INSERT INTO lab_builds(id,name,snapshot) VALUES(?,?,?)",
                        (key, obj.name.strip(), canonical(snapshot)))
-        return dict(id=key)
+        return dict(id=key, course=obj.course, passed=passed)
 
     @api.get("/lab/package")
     def package():
@@ -162,7 +172,7 @@ def register(app, api, recovery):
         changes = diff(old.pack, candidate.pack)
         if candidate.pack.as_of != old.pack.as_of:
             changes.insert(0, f"核价日 · {old.pack.as_of} → {candidate.pack.as_of}")
-        scenarios = review(candidate)
+        scenarios = review(candidate) + review_exercises(candidate)
         data = dict(base=old.digest, sha256=candidate.digest, version=candidate.pack.version,
                     changes=changes, scenarios=scenarios, count=len(candidate.items),
                     blocked=any(not s["ok"] for s in scenarios))

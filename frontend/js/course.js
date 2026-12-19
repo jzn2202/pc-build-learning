@@ -1,5 +1,13 @@
 import {
   $,
+  course,
+  coursePath,
+  lessonPath,
+  practicePath,
+  minePath,
+  quizPath,
+  art,
+  lastCourse,
   state,
   icon,
   esc,
@@ -12,50 +20,50 @@ import {
   empty,
 } from './shared.js'
 
-export const goals = [
-  '分清核心和线程，判断任务能否并行。',
-  '解释为什么最高频率不能单独决定性能。',
-  '读懂同组测试的分数，判断结论能否用于自己的任务。',
-  '按主板修订版查插槽和最低 BIOS 要求。',
-]
-export function reading(i) {
-  const p = progress()
-  const entry = p.readings?.[state.sections[i].id]
+export function reading(i, id = state.current) {
+  const p = progress(id)
+  const entry = p.readings?.[course(id).sections[i].id]
   if (entry) return entry
-  if (!p.readings && state.records.progress && (p.completed || p.section === i))
+  if (
+    !p.readings &&
+    course(id).records.progress &&
+    (p.completed || p.section === i)
+  )
     return { completed: p.completed, offset: p.section === i ? p.offset : 0 }
 }
-export const questionFor = (i) =>
-  state.questions.findIndex((q) => q.section === i)
-export const latest = (q) => attempts().find((a) => a.question === q)
-export const sectionKey = (i) => 'note-' + state.sections[i].id
+export const questionFor = (i, id = state.current) =>
+  course(id).questions.findIndex((q) => q.section === i)
+export const latest = (q, id = state.current) =>
+  attempts(id).find((a) => a.question === q)
+export const sectionKey = (i) => 'note-' + course().sections[i].id
 
-export function tasks() {
-  const result = []
-  state.sections.forEach((s, i) => {
-    const q = questionFor(i),
-      done = !!reading(i)?.completed
+export function tasks(id = state.current) {
+  const result = [],
+    c = course(id)
+  c.sections.forEach((s, i) => {
+    const q = questionFor(i, id),
+      done = !!reading(i, id)?.completed
     result.push({
       label: s.title,
-      url: 'lesson/' + i,
+      url: lessonPath(i, id),
       done,
       icon: 'book-open',
-      status: done ? '已完成' : reading(i) ? '学习中' : '未开始',
+      status: done ? '已完成' : reading(i, id) ? '学习中' : '未开始',
     })
-    const a = latest(q)
+    const a = latest(q, id)
     result.push({
       label: '随堂测验 · ' + s.title,
-      url: 'lesson/' + i + '/check',
+      url: lessonPath(i, id) + '/check',
       done: !!a,
       review: a?.correct === false,
       icon: 'clipboard-check',
       status: !a ? '未作答' : a.correct ? '已答对' : '已答 · 待复习',
     })
   })
-  const done = builds().some((b) => b.report.passed)
+  const done = id === 'cpu' ? builds().some((b) => b.report.passed) : c.passed
   result.push({
-    label: '为旧主板选择 CPU',
-    url: 'bench',
+    label: c.practice.label,
+    url: practicePath(id),
     icon: 'wrench',
     done,
     status: done ? '已完成' : '待实践',
@@ -63,16 +71,48 @@ export function tasks() {
   return result
 }
 const count = (list) => list.filter((t) => t.done).length
-export function summary() {
-  const list = tasks(),
+export function summary(id = state.current) {
+  const list = tasks(id),
     completed = count(list)
   return {
     done: completed,
     total: list.length,
     percent: Math.round((completed / list.length) * 100),
-    right: state.questions.filter((_, i) => latest(i)?.correct).length,
+    right: course(id).questions.filter((_, i) => latest(i, id)?.correct).length,
     next: list.find((t) => !t.done),
   }
+}
+
+function card(c) {
+  const { done, total, percent } = summary(c.id)
+  const mode =
+    done === total ? 'finished' : done || c.records.progress ? 'started' : 'new'
+  const tag = { finished: '已完成', started: '学习中', new: '未开始' }[mode]
+  return `<a class="panel subject" data-mode="${mode}" href="#${coursePath('', c.id)}">
+ <div class="subject-art tint-${c.art}"><span>${tag}</span>${art(c.art)}</div>
+ <div class="subject-copy"><h2>${esc(c.name)} ${icon('chevron-right', 17)}</h2>
+ <p>${esc(c.title)}</p><small>${c.sections.length} 节图文　·　${c.questions.length} 道题　·　1 次实践</small>
+ <div class="meter"><progress max="${total}" value="${done}" aria-label="${esc(c.name)}进度"></progress>${percent}%</div></div></a>`
+}
+
+export function library() {
+  const list = Object.values(state.library)
+  const last = lastCourse()
+  const resume = last.records.progress
+  return `<div class="heading"><div><h1>硬件课程</h1><p>共 ${list.length} 门课，每门课独立记录进度与笔记。</p></div>
+ ${resume ? link(lessonPath(progress(last.id).section, last.id), '继续学习 · ' + esc(last.name) + icon('arrow-right', 16), 'btn primary') : ''}</div>
+ <div class="subject-filters" aria-label="课程筛选">${[
+   ['all', '全部课程'],
+   ['started', '学习中'],
+   ['new', '未开始'],
+   ['finished', '已完成'],
+ ]
+   .map(
+     ([k, name]) =>
+       `<button data-mode-filter="${k}" aria-pressed="${k === 'all'}">${name}</button>`,
+   )
+   .join('')}</div>
+ <div class="subject-list">${list.map(card).join('')}</div><div id="noCourses" hidden>${empty('这个分类下暂时没有课程。')}</div>`
 }
 
 const tabs = [
@@ -96,9 +136,9 @@ function outline() {
     .map((s, i) => {
       const pair = list.slice(i * 2, i * 2 + 2)
       return link(
-        'lesson/' + i,
+        lessonPath(i),
         `<b class="lesson-no">1.${i + 1}</b>
-    <span class="grow">${esc(s.title)}<small>${goals[i]}</small></span>
+    <span class="grow">${esc(s.title)}<small>${esc(s.goal)}</small></span>
     <span class="status ${count(pair) === 2 ? 'done' : ''}">${icon(count(pair) === 2 ? 'circle-check' : 'circle-dashed', 16)}${count(pair)}/2 任务点</span>${icon('chevron-right', 16)}`,
         'row',
       )
@@ -106,8 +146,8 @@ function outline() {
     .join('')
 }
 function chapterList() {
-  return `<details class="module" open><summary>${icon('chevron-right', 16)}<b>第一章　处理器基础与选型</b><small>4 节</small></summary>${outline()}</details>
-    <details class="module" open><summary>${icon('chevron-right', 16)}<b>课后实践</b><small>1 项</small></summary>${item(tasks().at(-1), '核实插槽和固件，保存两项检查通过的教学方案。')}</details>`
+  return `<details class="module" open><summary>${icon('chevron-right', 16)}<b>第一章　${esc(course().name.split(' ')[0])}基础与选型</b><small>${state.sections.length} 节</small></summary>${outline()}</details>
+    <details class="module" open><summary>${icon('chevron-right', 16)}<b>课后实践</b><small>1 项</small></summary>${item(tasks().at(-1), esc(course().practice.description))}</details>`
 }
 function taskRow(t) {
   const desc = {
@@ -124,6 +164,12 @@ function taskList() {
  <div id="taskrows">${list.map(taskRow).join('')}</div>`
 }
 function resources() {
+  if (state.current !== 'cpu')
+    return `<h3>本地学习资料</h3>
+ ${row('part/' + course().art, course().name + ' · 规格速查', 'boxes', '查看硬件百科中的参数与选购提示')}
+ ${state.sections.map((s, i) => row(lessonPath(i), s.title, 'book-open', s.goal)).join('')}
+ <h3>教学题面</h3>${row(practicePath(), course().practice.label, 'wrench', course().practice.description)}
+ <small>使用本地虚构型号和教学数字。真实产品实测与厂商资料待补。</small>`
   return `<h3>本地学习资料</h3>${row('lesson/0', '串行与并行示意图', 'layers', '切换任务方式，观察工作轮次')}
  ${row('lesson/2', 'Ryzen 5 7600 与 Ryzen 7 7700', 'chart-pie', '规格对照与 Cinebench R23 多核成绩')}
  ${row('lesson/3', '教学手册 · 主板 M R1 支持表', 'file-text', '练习专用 · 虚构型号')}
@@ -132,8 +178,8 @@ function resources() {
  <a class="row" target="_blank" rel="noopener" href="https://www.techspot.com/review/2602-amd-ryzen-7600-7700-7900/">TechSpot · Ryzen 7000 系列同组实测 ${icon('arrow-right', 16)}</a>`
 }
 function noteList() {
-  return `<h3>分节笔记</h3>${state.sections.map((s, i) => row('lesson/' + i + '/note', s.title, 'sticky-note', state.records[sectionKey(i)]?.value || '进入本节记笔记')).join('')}
- <h3>整课笔记</h3>${row('mine', '在我的学习中编辑', 'notebook-pen', state.records.note?.value || '可记录跨章节的选购心得')}`
+  return `<h3>分节笔记</h3>${state.sections.map((s, i) => row(lessonPath(i) + '/note', s.title, 'sticky-note', course().records[sectionKey(i)]?.value || '进入本节记笔记')).join('')}
+ <h3>整课笔记</h3>${row(minePath(), '在我的学习中编辑', 'notebook-pen', course().records.note?.value || '可记录跨章节的选购心得')}`
 }
 function records() {
   const a = attempts()
@@ -142,43 +188,60 @@ function records() {
    .map((s, i) => {
      const answers = a.filter((v) => v.question === questionFor(i))
      return row(
-       'lesson/' + i,
+       lessonPath(i),
        s.title,
        'book-open',
        `${reading(i)?.completed ? '已标记完成' : reading(i) ? '学习中' : '未开始'} · ${answers.length ? '已答 ' + answers.length + ' 次，最近' + (answers[0].correct ? '正确' : '答错') : '未作答'}`,
      )
    })
    .join('')}
- <h3>装机实践</h3>${item(tasks().at(-1), '保存插槽与固件两项检查均通过的方案')}
- <h3>作答历史</h3>${a.map((e) => row('lesson/' + state.questions[e.question].section + '/check', e.title, e.correct ? 'circle-check' : 'circle-x', when(e.created) + ' · ' + e.selected)).join('') || empty('完成随堂测验后可回看每次作答。')}`
+ <h3>装机实践</h3>${item(tasks().at(-1), esc(course().practice.description))}
+ <h3>作答历史</h3>${a.map((e) => row(lessonPath(state.questions[e.question].section) + '/check', e.title, e.correct ? 'circle-check' : 'circle-x', when(e.created) + ' · ' + e.selected)).join('') || empty('完成随堂测验后可回看每次作答。')}`
 }
 export function courses(tab = '') {
   const { done, total, percent, right, next } = summary()
   const content =
     { tasks: taskList, resources, notes: noteList, records }[tab] || chapterList
-  const resume = state.records.progress
-  return `<section class="panel course-head">
-   <div class="cover"><img src="/art/processor.svg" alt=""></div>
-   <div class="grow"><small>快速入门　/　硬件基础</small><h1>CPU 的核心、线程、频率与性能</h1>
-    <p>4 节图文　·　4 道随堂题　·　1 次装机实践</p>
+  const resume = course().records.progress
+  const c = course()
+  return `<div class="library-back">${link('courses', icon('chevron-left', 16) + '全部课程', 'more')}${link(quizPath(0), icon('clipboard-check', 16) + '本课测验', 'more')}</div><section class="panel course-head">
+   ${c.id === 'cpu' ? '<div class="cover"><img src="/art/processor.svg" alt=""></div>' : `<div class="cover subject-art tint-${c.art}">${art(c.art)}</div>`}
+   <div class="grow"><small>硬件基础　/　${esc(c.name)}</small><h1>${esc(c.title)}</h1>
+    <p>${c.sections.length} 节图文　·　${c.questions.length} 道随堂题　·　1 次装机实践</p>
     <div class="meter"><progress max="${total}" value="${done}" aria-label="任务完成度"></progress> ${percent}%</div>
    </div>
-   ${link('lesson/' + progress().section, (resume ? '继续学习' : '开始学习') + icon('arrow-right', 16), 'btn primary')}
+   ${link(lessonPath(progress().section), (resume ? '继续学习' : '开始学习') + icon('arrow-right', 16), 'btn primary')}
   </section>
   <div class="split course-body">
-  <section class="panel catalog"><div class="course-tabs">${tabs.map(([id, label]) => link('courses' + (id ? '/' + id : ''), label, tab === id ? 'chosen' : '')).join('')}</div>
+  <section class="panel catalog"><div class="course-tabs">${tabs.map(([id, label]) => link(coursePath(id), label, tab === id ? 'chosen' : '')).join('')}</div>
    <div class="catalog-content">${content()}</div>
   </section>
   <div class="stack">
     <section class="panel box"><h2>学习进度</h2>
-    <div class="metrics"><div><strong>${done} <small>/ ${total}</small></strong><small>完成任务点</small></div><div><strong>${right} <small>/ 4</small></strong><small>最近答对题数</small></div></div>
-    ${next ? `<small>下一个未完成任务</small><p class="task-title">${esc(next.label)}</p>${link(next.url, '前往任务' + icon('arrow-right', 16), 'btn soft full')}` : link('courses/records', '查看学习记录', 'btn soft full')}
+    <div class="metrics"><div><strong>${done} <small>/ ${total}</small></strong><small>完成任务点</small></div><div><strong>${right} <small>/ ${c.questions.length}</small></strong><small>最近答对题数</small></div></div>
+    ${next ? `<small>下一个未完成任务</small><p class="task-title">${esc(next.label)}</p>${link(next.url, '前往任务' + icon('arrow-right', 16), 'btn soft full')}` : link(coursePath('records'), '查看学习记录', 'btn soft full')}
     </section>
-    <section class="panel box"><h2>课程目标</h2><p>读懂处理器的核心、线程和频率，比较同组实测，再用主板支持表判断旧机能否升级。</p>${link('bench', '前往装机实践' + icon('arrow-right', 16), 'more')}</section>
+    <section class="panel box"><h2>课程目标</h2><p>${esc(c.goal)}</p>${link(practicePath(), '前往装机实践' + icon('arrow-right', 16), 'more')}</section>
    </div></div>`
 }
 
 export function bindCourse() {
+  const buttons = document.querySelectorAll('[data-mode-filter]')
+  buttons.forEach(
+    (btn) =>
+      (btn.onclick = () => {
+        buttons.forEach((el) => el.setAttribute('aria-pressed', el === btn))
+        const mode = btn.dataset.modeFilter
+        document
+          .querySelectorAll('.subject')
+          .forEach(
+            (el) => (el.hidden = mode !== 'all' && el.dataset.mode !== mode),
+          )
+        $('#noCourses').hidden = !!document.querySelector(
+          '.subject:not([hidden])',
+        )
+      }),
+  )
   const filters = document.querySelectorAll('[data-filter]')
   filters.forEach(
     (btn) =>
@@ -210,11 +273,11 @@ export function questionBox(i, retry = false) {
 }
 export function noteEditor(i) {
   const key = sectionKey(i)
-  return `<section class="panel box"><h2>${icon('sticky-note')}本节笔记</h2><textarea id="notes" aria-label="本节笔记" maxlength="6000" rows="4" placeholder="写下本节的理解与疑问…">${esc(state.records[key]?.value)}</textarea><div class="section"><small id="saved">${state.records[key] ? '已保存' : '输入后自动保存'}</small><button id="saveNote" class="more">立即保存</button></div>
-    ${link('courses/notes', '全部笔记' + icon('chevron-right', 14), 'more chapter')}</section>`
+  return `<section class="panel box"><h2>${icon('sticky-note')}本节笔记</h2><textarea id="notes" aria-label="本节笔记" maxlength="6000" rows="4" placeholder="写下本节的理解与疑问…">${esc(course().records[key]?.value)}</textarea><div class="section"><small id="saved">${course().records[key] ? '已保存' : '输入后自动保存'}</small><button id="saveNote" class="more">立即保存</button></div>
+    ${link(coursePath('notes'), '全部笔记' + icon('chevron-right', 14), 'more chapter')}</section>`
 }
 export function readerNav(i) {
-  return `<div class="section"><h2>课程目录</h2>${link('courses', '回到课程', 'more')}</div>
-  ${state.sections.map((s, j) => link('lesson/' + j, `${icon(reading(j)?.completed ? 'circle-check' : 'circle-dashed', 16)}<span>1.${j + 1}　${esc(s.title)}</span>`, 'chapter reader-item ' + (i === j ? 'current' : ''))).join('')}
-  ${link('courses/tasks', `任务点　${summary().done} / ${summary().total} ${icon('chevron-right', 14)}`, 'more chapter')}`
+  return `<div class="section"><h2>课程目录</h2>${link(coursePath(), '回到课程', 'more')}</div>
+  ${state.sections.map((s, j) => link(lessonPath(j), `${icon(reading(j)?.completed ? 'circle-check' : 'circle-dashed', 16)}<span>1.${j + 1}　${esc(s.title)}</span>`, 'chapter reader-item ' + (i === j ? 'current' : ''))).join('')}
+  ${link(coursePath('tasks'), `任务点　${summary().done} / ${summary().total} ${icon('chevron-right', 14)}`, 'more chapter')}`
 }

@@ -37,6 +37,13 @@ async function test() {
     const page = await context.newPage()
     page.setDefaultTimeout(4500)
     page.on('pageerror', (e) => errors.push(e.message))
+    page.on('response', (r) => {
+      if (
+        r.status() >= 400 &&
+        !(r.status() === 422 && r.url().endsWith('/imports/preview'))
+      )
+        errors.push([r.status(), r.url()])
+    })
     page.on('console', (m) => {
       if (m.type() === 'error') console.error(m.text())
     })
@@ -61,11 +68,15 @@ async function test() {
     await page.goto(url)
     await has('认识八大配件')
     await click('nav a[href="#courses"]')
+    await has('硬件课程')
+    assert.equal(await page.locator('.subject').count(), 8)
+    await snap('library')
+    await click('.subject[href="#courses/cpu"]')
     await has('0%')
-    await click('a[href="#courses/tasks"]')
+    await click('a[href="#courses/cpu/tasks"]')
     await click('[data-filter=todo]')
     assert.equal(await page.locator('#taskrows a').count(), 9)
-    await click('a[href="#courses/resources"]')
+    await click('a[href="#courses/cpu/resources"]')
     await has('原始资料')
     await click('nav a[href="#home"]')
     await click('.hero a')
@@ -76,7 +87,7 @@ async function test() {
     await click('[data-answer="0"]')
     await has('待复习')
     await has('不可以，同一核心上的线程会共享部分执行资源')
-    await click('#readerNav a[href="#courses/tasks"]')
+    await click('#readerNav a[href="#courses/cpu/tasks"]')
     await has('已答 · 待复习')
     await click('[data-filter=todo]')
     assert.equal(await page.locator('#taskrows a').count(), 7)
@@ -85,12 +96,12 @@ async function test() {
     await click('#retry')
     await click('[data-answer="2"]')
     await has('回答正确')
-    await click('#readerNav a[href="#courses"]')
+    await click('#readerNav a[href="#courses/cpu"]')
     await has('22%')
 
     await click('main a[href="#lesson/0"]')
     await page.fill('#notes', '切换前的分节笔记')
-    await click('main a[href="#courses/notes"]')
+    await click('main a[href="#courses/cpu/notes"]')
     await has('切换前的分节笔记')
     await click('nav a[href="#home"]')
     await Promise.all([
@@ -99,6 +110,7 @@ async function test() {
     ])
     await click('nav a[href="#courses"]')
 
+    await snap('library-dark')
     await click('#search')
     await page.fill('#query', 'BIOS')
     await page.press('#query', 'ArrowDown')
@@ -144,7 +156,7 @@ async function test() {
     assert.equal(await page.locator('#notes').inputValue(), '')
     assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark')
     await has('已完成 4 / 9')
-    await click('a[href="#courses/notes"]')
+    await click('a[href="#courses/cpu/notes"]')
     await has('先核对插槽，再看主板支持表中的最低 BIOS 版本。')
     await click('a[href="#lesson/3/note"]')
     assert.equal(
@@ -184,11 +196,11 @@ async function test() {
     await has('已知小计')
     await click('[data-scenario=fit]')
     await has('超出 20 mm')
-    await snap('lab')
+
     await click('#findParts')
     await click('#runSearch')
     await has('已查 96 / 96', '#modal')
-    await snap('lab-search')
+
     await click('[data-use]')
     await has('采用这套选件', '#modal')
     await click('[data-close]')
@@ -227,7 +239,7 @@ async function test() {
       .locator('#upload')
       .setInputFiles(path.join(base, 'data', 'teaching.json'))
     await has('无需导入')
-    await snap('maintenance')
+
     const pack = JSON.parse(
       fs.readFileSync(path.join(base, 'data', 'teaching.json'), 'utf8'),
     )
@@ -269,6 +281,14 @@ async function test() {
       for (const target of [
         'home',
         'courses',
+        'courses/cpu',
+        'courses/gpu',
+        'courses/ram/notes',
+        'lesson/board/2',
+        'lesson/gpu/0/check',
+        'lab/disk',
+        'mine/ram',
+        'quiz/gpu/0',
         'courses/tasks',
         'courses/resources',
         'courses/notes',
@@ -296,7 +316,7 @@ async function test() {
           () => document.documentElement.scrollWidth - innerWidth,
         )
         if (extra > 0) errors.push({ width, target, extra })
-        if (target === 'courses') {
+        if (target === 'courses/cpu') {
           assert.ok(
             await page
               .locator('.meter')
@@ -307,7 +327,7 @@ async function test() {
               ),
           )
         }
-        if (width === 390 && target === 'lab') await snap('lab-mobile')
+        if (width === 390 && target === 'courses') await snap('library-mobile')
       }
     }
     for (const i of [1, 2, 3]) {
@@ -318,11 +338,11 @@ async function test() {
       await click('[data-answer="' + (i === 2 ? 1 : 0) + '"]')
       await has('回答正确')
     }
-    await click('#readerNav a[href="#courses/tasks"]')
+    await click('#readerNav a[href="#courses/cpu/tasks"]')
     await has('100%')
     await click('[data-filter=todo]')
     await has('本课任务均已完成。')
-    await click('a[href="#courses/records"]')
+    await click('a[href="#courses/cpu/records"]')
     await has('已答 2 次，最近正确')
     await click('#hamburger')
     await click('nav a[href="#tools"]')
@@ -330,6 +350,113 @@ async function test() {
     await has('20 GB')
     await page.locator('.calc input').first().fill('16')
     await has('28 GB')
+    await page.setViewportSize({ width: 1440, height: 950 })
+    await click('nav a[href="#courses"]')
+    await click('[data-mode-filter=finished]')
+    assert.equal(await page.locator('.subject:visible').count(), 1)
+    await click('[data-mode-filter=all]')
+    await click('.subject[href="#courses/gpu"]')
+    await has('0%')
+    await snap('course-gpu')
+    await click('a[href="#lesson/gpu/0"]')
+    await has('画面从哪里来')
+    await click('#complete')
+    await has('取消标记')
+    await click('[data-answer="0"]')
+    await has('待复习')
+    await page.fill('#notes', '只属于显卡课程的笔记')
+    await click('a[href="#courses/gpu/notes"]')
+    await has('只属于显卡课程的笔记')
+    await click('a[href="#quiz/gpu/0"]')
+    await click('[data-choice="1"]')
+    await has('回答正确')
+    await page.selectOption('#selectCourse', 'quiz/0')
+    await has('只比较两款 CPU')
+    await click('nav a[href="#mine"]')
+    await page.selectOption('#selectCourse', 'mine/gpu')
+    await has('已完成 2 / 9')
+    await page.fill('#notes', '显卡整课笔记')
+    await click('a[href="#courses/gpu"]')
+    await click('a[href="#lab/gpu"]')
+    await has('超出 20 mm')
+    assert.equal(await page.locator('select[data-kind]:enabled').count(), 1)
+    await page.selectOption('#pick-gpu', 'mini')
+    await has('已满足练习条件')
+    await click('#saveLab')
+    await click('#labCommit')
+    await has('查看本课进度')
+    await click('#exerciseHint a')
+    await has('33%')
+    await page.reload()
+    await has('33%')
+    await click('nav a[href="#home"]')
+    await click('.hero a')
+    await has('画面从哪里来')
+    assert.equal(
+      await page.locator('#notes').inputValue(),
+      '只属于显卡课程的笔记',
+    )
+    await click('nav a[href="#courses"]')
+    await click('.subject[href="#courses/cpu"]')
+    await has('100%')
+    await click('nav a[href="#courses"]')
+    await click('.subject[href="#courses/ram"]')
+    await has('0%')
+    await click('a[href="#lesson/ram/0"]')
+    assert.equal(await page.locator('#notes').inputValue(), '')
+    const answers = {
+      board: 'm5',
+      ram: 'd5',
+      disk: 's2',
+      psu: 'p6',
+      cooler: 'air',
+      case: 'large',
+    }
+    for (const id of Object.keys(answers)) {
+      await page.goto(url2 + '#courses/' + id)
+      await has('0%')
+      await click('a[href="#lesson/' + id + '/0"]')
+      await has('随堂测验')
+      await click('a[href="#lab/' + id + '"]')
+      await page.waitForSelector('#pick-' + id + ':enabled')
+      if (id === 'disk') {
+        await has('已有 1000 GB')
+        await page.locator('#toast').waitFor({ state: 'hidden' })
+        await snap('course-task')
+      }
+      if (['board', 'ram', 'disk', 'cooler'].includes(id))
+        assert.equal(await page.locator('#pick-gpu').inputValue(), '')
+      await has('请更换本课配件')
+      await page.selectOption('#pick-' + id, answers[id])
+      await has('已满足练习条件')
+      await click('#saveLab')
+      await click('#labCommit')
+      await has('查看本课进度')
+      await click('#exerciseHint a')
+      await has('11%')
+    }
+    for (const [key, section] of Object.entries({
+      gpu: 2,
+      board: 2,
+      ram: 1,
+      disk: 2,
+      psu: 2,
+      cooler: 2,
+      case: 3,
+    })) {
+      await page.goto(url2 + '#lesson/' + key + '/' + section)
+      await page.waitForSelector('#readerNav a[href="#courses/'+key+'"]')
+      const before = await page.locator('#exampleView').textContent()
+      await click('[data-example="1"]')
+      assert.notEqual(await page.locator('#exampleView').textContent(), before)
+      if (key === 'gpu') {
+        await page.locator('#toast').waitFor({ state: 'hidden' })
+        await snap('course-frames')
+        await click('nav a[href="#mine/gpu"]')
+        await page.waitForSelector('#selectCourse')
+        assert.equal(await page.getByLabel('本课笔记').inputValue(), '显卡整课笔记')
+      }
+    }
     console.log('Restart and screen checks', errors)
     assert.deepEqual(errors, [])
   } finally {

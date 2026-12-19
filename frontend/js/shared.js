@@ -94,14 +94,38 @@ export const tools = [
   ['AI 显存估算', 'brain'],
 ]
 export const state = {}
-export const attempts = () => state.events.filter((e) => e.kind === 'quiz')
+export const course = (id = state.current) => state.library[id]
+export const coursePath = (tab = '', id = state.current) =>
+  'courses/' + id + (tab ? '/' + tab : '')
+export const lessonPath = (i, id = state.current) =>
+  'lesson/' + (id === 'cpu' ? '' : id + '/') + i
+export const quizPath = (i, id = state.current) =>
+  'quiz/' + (id === 'cpu' ? '' : id + '/') + i
+export const minePath = (id = state.current) =>
+  id === 'cpu' ? 'mine' : 'mine/' + id
+export const practicePath = (id = state.current) =>
+  id === 'cpu' ? 'bench' : 'lab/' + id
+export const lastCourse = () =>
+  Object.values(state.library).sort(
+    (a, b) =>
+      (b.records.progress?.value.visited || 0) -
+      (a.records.progress?.value.visited || 0),
+  )[0]
+export const attempts = (id = state.current) =>
+  state.events.filter((e) => e.kind === 'quiz' && (e.course || 'cpu') === id)
 export const builds = () => state.events.filter((e) => e.kind === 'build')
-export const progress = () =>
-  state.records.progress?.value || { section: 0, offset: 0, completed: false }
-export const mistakes = () =>
-  state.questions
-    .map((_, i) => i)
-    .filter((i) => attempts().find((a) => a.question === i)?.correct === false)
+export const progress = (id = state.current) =>
+  course(id).records.progress?.value || {
+    section: 0,
+    offset: 0,
+    completed: false,
+  }
+export const mistakes = (id = state.current) =>
+  course(id)
+    .questions.map((_, i) => i)
+    .filter(
+      (i) => attempts(id).find((a) => a.question === i)?.correct === false,
+    )
 export const link = (url, label, kind = 'btn') =>
   `<a class="${kind}" href="#${url}">${label}</a>`
 export const heading = (title, desc, action = '') =>
@@ -156,18 +180,20 @@ export async function api(path, method = 'GET', body) {
   return result
 }
 const queues = {}
-export function write(kind, path, value) {
+export function write(kind, path, value, id = 'cpu') {
+  const key = id + '/' + kind
+  const records = course(id).records
   const save = async () => {
-    const prev = state.records[kind]
+    const prev = records[kind]
     const result = await api(path, 'PUT', {
       base_revision: prev?.revision || 0,
       ...value,
     })
-    state.records[kind] = result
+    records[kind] = result
     return result
   }
-  queues[kind] = (queues[kind] || Promise.resolve()).then(save, save)
-  return queues[kind]
+  queues[key] = (queues[key] || Promise.resolve()).then(save, save)
+  return queues[key]
 }
 export const when = (t) =>
   new Date(t.replace(' ', 'T') + 'Z').toLocaleString('zh-CN', {
