@@ -135,7 +135,12 @@ export async function api(path, method = 'GET', body) {
         'Content-Type': 'application/json',
         'X-Generation': state.generation || '',
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body:
+        typeof body === 'string'
+          ? body
+          : body
+            ? JSON.stringify(body)
+            : undefined,
       keepalive: method === 'PUT',
     })
   } catch {

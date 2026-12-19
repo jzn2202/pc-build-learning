@@ -1,3 +1,5 @@
+import { lab, bindLab } from './lab.js'
+import { maintenance, bindMaintenance } from './maintenance.js'
 import {
   $,
   api,
@@ -142,9 +144,7 @@ function practice() {
 function settings() {
   return (
     heading('系统管理', '管理这台电脑上的外观和学习数据。') +
-    `<section class="panel box article"><h2>外观</h2>${themeGroup(true)}
-    <h3>本地存储</h3><p>笔记、练习、方案和偏好保存在本机项目的 database 目录。当前为开发预览版，尚未开放备份与迁移工具。</p>
-    <h3>AI 学习助手 · 未启用</h3><p>当前课程、测验与检查均在本机运行，无需密钥。</p></section>`
+    maintenance(themeGroup(true))
   )
 }
 let renderId = 0
@@ -169,6 +169,7 @@ async function render() {
     wiki: () => wiki(),
     part: wiki,
     bench,
+    lab,
     tools: () => calc(),
     tool: calc,
     practice,
@@ -193,8 +194,13 @@ async function render() {
     }
   }
   active =
-    { lesson: 'courses', part: 'wiki', tool: 'tools', saved: 'mine' }[key] ||
-    key
+    {
+      lab: 'bench',
+      lesson: 'courses',
+      part: 'wiki',
+      tool: 'tools',
+      saved: 'mine',
+    }[key] || key
   nav()
   topbar()
   menu(false)
@@ -210,6 +216,8 @@ async function render() {
   if (key === 'courses') bindCourse()
   if (key === 'lesson' || key === 'mine') cleanup = studyBindings(key, i)
   if (key === 'quiz') bindQuiz(i)
+  if (key === 'lab') bindLab()
+  if (key === 'settings') bindMaintenance()
   if (key === 'bench') cleanup = bindBench()
   if (key === 'tool') bindCalc(i)
 }

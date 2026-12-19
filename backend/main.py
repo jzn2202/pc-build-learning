@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Literal, get_args
+import asyncio
 import json
 import os
 import secrets
@@ -10,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 from markdown_it import MarkdownIt
 from pydantic import BaseModel, Field
 
+from .maintenance import register
+from .recovery import APP_VERSION, Recovery
 from .store import database, initialize
 from .domain import Draft, CPUS, diagnose
 
@@ -72,14 +75,16 @@ def lesson():
 def create_app(folder: Path, instance=None, port=8765):
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / "learning.sqlite3"
+    recovery = Recovery(path)
     version = initialize(path)
+    writes = asyncio.Lock()
     instance = instance or secrets.token_hex(16)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     api = APIRouter(prefix="/api/v1")
     sections = lesson()
     questions = json.loads((CONTENT / "quiz.json").read_text("utf8"))
     with database(path) as db:
-        generation = db.execute("SELECT generation FROM settings").fetchone()[0]
+        app.state.generation = db.execute("SELECT generation FROM settings").fetchone()[0]
     host = f"127.0.0.1:{port}"
 
     @app.middleware("http")
@@ -89,9 +94,12 @@ def create_app(folder: Path, instance=None, port=8765):
         if request.method not in ("GET", "HEAD"):
             if request.headers.get("origin") != "http://" + host:
                 return JSONResponse({"detail": "请从本站提交"}, 403)
-            if request.headers.get("x-generation") != generation:
-                return JSONResponse({"detail": "本机数据已更换，请重新加载"}, 409)
-        response = await call_next(request)
+            async with writes:
+                if request.headers.get("x-generation") != app.state.generation:
+                    return JSONResponse({"detail": "本机数据已更换，请重新加载"}, 409)
+                response = await call_next(request)
+        else:
+            response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; "
@@ -102,7 +110,7 @@ def create_app(folder: Path, instance=None, port=8765):
     @api.get("/health")
     def health():
         return dict(ready=True, instance_id=instance, pid=os.getpid(), schema_version=version,
-                    data_generation=generation, app_version="0.2.1")
+                    data_generation=app.state.generation, app_version=APP_VERSION)
 
     @api.get("/state")
     def state():
@@ -111,7 +119,7 @@ def create_app(folder: Path, instance=None, port=8765):
                        for r in db.execute("SELECT * FROM records WHERE key='cpu'")}
             events = [dict(kind=r["kind"], created=r["created"], id=r["event_id"], **json.loads(r["payload"]))
                       for r in db.execute("SELECT * FROM events ORDER BY seq DESC")]
-            theme = db.execute("SELECT theme FROM settings").fetchone()[0]
+            theme, generation = db.execute("SELECT theme,generation FROM settings").fetchone()
         draft = Draft(**records.get("draft", {}).get("value", {}))
         return dict(theme=theme, records=records, events=events, sections=sections,
                     questions=questions, generation=generation, cpus=CPUS,
@@ -216,6 +224,7 @@ def create_app(folder: Path, instance=None, port=8765):
             add_event(db, "quiz-" + obj.event_id, "quiz", data)
         return data
 
+    register(app, api, recovery)
     app.include_router(api)
     app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True))
     return app

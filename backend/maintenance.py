@@ -1,0 +1,205 @@
+"""Teaching exercises, import previews and local recovery endpoints."""
+from collections import OrderedDict
+import json
+import secrets
+import sqlite3
+import time
+
+from fastapi import HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field, ValidationError
+
+from .catalog import Catalog, FIELDS, TABLES, canonical, current
+from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, review
+from .store import database
+
+MAX_BYTES = 2 * 1024 * 1024
+
+
+class Backup(BaseModel):
+    id: str = Field(pattern=r"^[0-9a-f]{32}$")
+
+
+class Confirmation(BaseModel):
+    preview: str
+    base: str
+    sha256: str
+
+
+class SaveLab(Selection):
+    name: str = Field(min_length=1, max_length=80)
+
+
+def diff(before, after):
+    changes = []
+    for name in TABLES:
+        def by_key(pack):
+            rows = getattr(pack, name)
+            if name == "support":
+                return {(v.board, v.product, v.condition): v for v in rows}
+            if name == "results":
+                return {(v.group, v.product): v for v in rows}
+            return {v.id: v for v in rows}
+        a, b = by_key(before), by_key(after)
+        for key in sorted(a.keys() | b.keys()):
+            if a.get(key) == b.get(key):
+                continue
+            label = key if isinstance(key, str) else " / ".join(key)
+            if key not in a or key not in b:
+                changes.append(f"{name} · {label} · " + ("新增" if key in b else "移除"))
+                continue
+            old, new = a[key].model_dump(), b[key].model_dump()
+            for k in old:
+                if old[k] == new[k]:
+                    continue
+                if name == "items" and k in ("category", "brand", "part", "revision"):
+                    raise ValueError(f"{label} 身份冲突，请为不同版本分配新的 ID。")
+                if k == "specs":
+                    for f in sorted(old[k].keys() | new[k].keys()):
+                        x, y = old[k].get(f), new[k].get(f)
+                        if x != y:
+                            changes.append(f"{label} · {f} · {x} → {y}")
+                else:
+                    changes.append(f"{name} · {label} · {k} · {old[k]} → {new[k]}")
+    return changes
+
+
+def register(app, api, recovery):
+    path = recovery.path
+    tickets = OrderedDict()
+
+    def issue(action, data, package=None):
+        token = secrets.token_hex(16)
+        tickets[token] = (action, data, package, time.monotonic())
+        if len(tickets) > 8:
+            tickets.popitem(last=False)
+        return dict(preview=token, **data)
+
+    def consume(action, obj):
+        ticket = tickets.pop(obj.preview, None)
+        if ticket:
+            op, data, package, created = ticket
+            if (action == op and data["base"] == obj.base and data["sha256"] == obj.sha256
+                    and time.monotonic() - created < 600):
+                return data, package
+        raise HTTPException(409, "预览已失效，请重新预览。")
+
+    @app.exception_handler(ValueError)
+    async def invalid(_, exc):
+        if isinstance(exc, ValidationError):
+            reason = "；".join(".".join(map(str, e["loc"])) + " 格式错误" for e in exc.errors()[:6])
+        else:
+            reason = str(exc)[:500]
+        return JSONResponse({"detail": reason}, 422)
+
+    async def unavailable(_, exc):
+        return JSONResponse({"detail": "无法读取或保存数据，请检查备份文件、可用空间及目录权限。"}, 503)
+
+    for error in [OSError, sqlite3.Error, KeyError, RecursionError]:
+        app.add_exception_handler(error, unavailable)
+
+    @api.get("/lab")
+    def lab():
+        with database(path) as db:
+            cat = current(db)
+            saved = [dict(id=r["id"], name=r["name"], created=r["created"], **json.loads(r["snapshot"]))
+                     for r in db.execute("SELECT * FROM lab_builds ORDER BY rowid DESC")]
+        return dict(version=cat.pack.version, fields=FIELDS, sources=cat.pack.sources, items=cat.pack.items,
+                    scenarios=SCENARIOS, saved=saved, date=cat.pack.as_of)
+
+    def inspect(db, selection):
+        cat = current(db)
+        if selection.version != cat.pack.version:
+            raise HTTPException(409, "教学数据已更新，请刷新后重新选配。")
+        return cat, evaluate(cat, selection)
+
+    @api.post("/lab/check")
+    def evaluate_lab(selection: Selection):
+        with database(path) as db:
+            return inspect(db, selection)[1]
+
+    @api.post("/lab/search")
+    def search_lab(selection: Search):
+        with database(path) as db:
+            cat, _ = inspect(db, selection)
+        return alternatives(cat, selection)
+
+    @api.post("/lab/save")
+    def save_lab(obj: SaveLab):
+        if not obj.name.strip():
+            raise ValueError("请填写方案名")
+        with database(path, write=True) as db:
+            cat, report = inspect(db, obj)
+            snapshot = dict(selection=obj.model_dump(exclude={"name"}), report=report,
+                            products=[cat.items[i].model_dump(mode="json") for i in obj.parts.values() if i],
+                            sources=[s.model_dump(mode="json") for s in cat.pack.sources])
+            key = secrets.token_hex(16)
+            db.execute("INSERT INTO lab_builds(id,name,snapshot) VALUES(?,?,?)",
+                       (key, obj.name.strip(), canonical(snapshot)))
+        return dict(id=key)
+
+    @api.get("/lab/package")
+    def package():
+        with database(path) as db:
+            cat = current(db)
+        return Response(cat.text, media_type="application/json",
+                        headers={"Content-Disposition": f'attachment; filename="lab-v{cat.pack.version}.json"'})
+
+    @api.post("/imports/preview")
+    async def preview(request: Request):
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > MAX_BYTES:
+                raise HTTPException(413, "教学包不能超过 2 MB")
+            body.extend(chunk)
+        candidate = Catalog(body.decode("utf-8-sig"))
+        with database(path) as db:
+            old = current(db)
+        if candidate.digest == old.digest:
+            return dict(duplicate=True)
+        if candidate.pack.version <= old.pack.version:
+            raise HTTPException(409, "版本冲突，请先导出当前教学包，再提高版本号。")
+        changes = diff(old.pack, candidate.pack)
+        if candidate.pack.as_of != old.pack.as_of:
+            changes.insert(0, f"核价日 · {old.pack.as_of} → {candidate.pack.as_of}")
+        scenarios = review(candidate)
+        data = dict(base=old.digest, sha256=candidate.digest, version=candidate.pack.version,
+                    changes=changes, scenarios=scenarios, count=len(candidate.items),
+                    blocked=any(not s["ok"] for s in scenarios))
+        if data["blocked"]:
+            return data
+        return issue("import", data, candidate)
+
+    @api.post("/imports/apply")
+    def apply(obj: Confirmation):
+        _, candidate = consume("import", obj)
+        with database(path) as db:
+            if current(db).digest != obj.base:
+                raise HTTPException(409, "教学包已变更，请重新预览。")
+        backup = recovery.create("import")
+        with database(path, write=True) as db:
+            if current(db).digest != obj.base:
+                raise HTTPException(409, "教学包已变更，请重新预览。")
+            db.execute("INSERT INTO lab_imports(version,digest,package) VALUES (?,?,?)",
+                       (candidate.pack.version, candidate.digest, candidate.text))
+        return dict(backup=backup["id"], version=candidate.pack.version)
+
+    @api.get("/backups")
+    def backups():
+        return recovery.list()
+
+    @api.post("/backups")
+    def backup():
+        return recovery.create("manual")
+
+    @api.post("/restores/preview")
+    def preflight(obj: Backup):
+        return issue("restore", recovery.preview(obj.id))
+
+    @api.post("/restores/apply")
+    def restore(obj: Confirmation):
+        data, _ = consume("restore", obj)
+        generation, backup_id = recovery.restore(data)
+        app.state.generation = generation
+        tickets.clear()
+        return dict(backup=backup_id)

@@ -20,7 +20,7 @@ class LauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="pc build ") as folder, socket.socket() as occupied:
             work = Path(folder)
             copy = work / "中文副本 pc-build-learning"
-            for name in ("backend", "courses", "frontend"):
+            for name in ("backend", "courses", "frontend", "data"):
                 shutil.copytree(ROOT / name, copy / name, ignore=shutil.ignore_patterns("__pycache__"))
             for bat in ROOT.glob("*学习网站.bat"):
                 shutil.copy2(bat, copy / bat.name)

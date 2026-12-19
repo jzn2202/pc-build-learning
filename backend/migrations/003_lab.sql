@@ -1,0 +1,12 @@
+CREATE TABLE lab_imports (
+    version INTEGER PRIMARY KEY CHECK(version > 0),
+    digest TEXT NOT NULL UNIQUE,
+    package TEXT NOT NULL,
+    applied TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE lab_builds (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    snapshot TEXT NOT NULL,
+    created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

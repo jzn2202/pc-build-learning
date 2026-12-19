@@ -1,0 +1,701 @@
+{
+  "format": 1,
+  "version": 1,
+  "scope": "teaching",
+  "generated": "2026-12-19T09:00:00+08:00",
+  "as_of": "2026-12-19",
+  "sources": [
+    {
+      "id": "manual",
+      "url": "demo://lab/manual",
+      "location": "表 1 · 规格与兼容性",
+      "upstream": "lab-manual",
+      "revision": "1",
+      "method": "虚构题面",
+      "checked": "2026-12-19",
+      "usage": "仅供离线教学",
+      "changes": "初版"
+    },
+    {
+      "id": "prices",
+      "url": "demo://lab/prices",
+      "location": "表 2 · 零售与套装价格",
+      "upstream": "lab-prices",
+      "revision": "1",
+      "method": "虚构题面",
+      "checked": "2026-12-19",
+      "usage": "仅供离线教学",
+      "changes": "初版"
+    },
+    {
+      "id": "test",
+      "url": "demo://lab/test",
+      "location": "表 3 · 模拟渲染得分",
+      "upstream": "lab-test",
+      "revision": "1",
+      "method": "虚构题面",
+      "checked": "2026-12-19",
+      "usage": "仅供离线教学",
+      "changes": "初版"
+    }
+  ],
+  "items": [
+    {
+      "category": "cpu",
+      "id": "c4",
+      "brand": "教学",
+      "model": "C4 · 带核显",
+      "part": "LAB-C4",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "platform": {"raw":"L","unit":"","value":"L","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "socket": {"raw":"S1","unit":"","value":"S1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "arch": {"raw":"原点","unit":"","value":"原点","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "cores": {"raw":"4","unit":"","value":4,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "threads": {"raw":"8","unit":"","value":8,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "boost": {"raw":"4200","unit":"MHz","value":4200,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "igpu": {"raw":"true","unit":"","value":true,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "memory": {"raw":"DDR5","unit":"","value":"DDR5","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"65","unit":"W","value":65,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "cpu",
+      "id": "c8",
+      "brand": "教学",
+      "model": "C8 · 无核显",
+      "part": "LAB-C8",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "platform": {"raw":"L","unit":"","value":"L","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "socket": {"raw":"S1","unit":"","value":"S1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "arch": {"raw":"原点","unit":"","value":"原点","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "cores": {"raw":"8","unit":"","value":8,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "threads": {"raw":"16","unit":"","value":16,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "boost": {"raw":"4800","unit":"MHz","value":4800,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "igpu": {"raw":"false","unit":"","value":false,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "memory": {"raw":"DDR5","unit":"","value":"DDR5","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"125","unit":"W","value":125,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "gpu",
+      "id": "mini",
+      "brand": "教学",
+      "model": "G8 · 280 mm",
+      "part": "LAB-MINI",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "chip": {"raw":"G8","unit":"","value":"G8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "vram": {"raw":"8","unit":"GB","value":8,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "vram_type": {"raw":"GDDR6","unit":"","value":"GDDR6","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"PCIe","unit":"","value":"PCIe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"280","unit":"mm","value":280,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "width": {"raw":"126","unit":"mm","value":126,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"42","unit":"mm","value":42,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "slots": {"raw":"3","unit":"","value":3,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "outputs": {"raw":"HDMI","unit":"","value":"HDMI","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"220","unit":"W","value":220,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "plugs": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "gpu",
+      "id": "max",
+      "brand": "教学",
+      "model": "G8 · 320 mm",
+      "part": "LAB-MAX",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "chip": {"raw":"G8","unit":"","value":"G8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "vram": {"raw":"8","unit":"GB","value":8,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "vram_type": {"raw":"GDDR6","unit":"","value":"GDDR6","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"PCIe","unit":"","value":"PCIe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"320","unit":"mm","value":320,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "width": {"raw":"126","unit":"mm","value":126,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"42","unit":"mm","value":42,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "slots": {"raw":"3","unit":"","value":3,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "outputs": {"raw":"HDMI","unit":"","value":"HDMI","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"220","unit":"W","value":220,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "plugs": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "gpu",
+      "id": "sample",
+      "brand": "教学",
+      "model": "G8 · 工程样卡",
+      "part": "LAB-SAMPLE",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "chip": {"raw":"G8","unit":"","value":"G8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "vram": {"raw":"8","unit":"GB","value":8,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "vram_type": {"raw":"GDDR6","unit":"","value":"GDDR6","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"PCIe","unit":"","value":"PCIe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"尚缺尺寸图","unit":"mm","value":null,"status":"missing","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "width": {"raw":"126","unit":"mm","value":126,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"42","unit":"mm","value":42,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "slots": {"raw":"3","unit":"","value":3,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "outputs": {"raw":"HDMI","unit":"","value":"HDMI","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"220","unit":"W","value":220,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "plugs": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "board",
+      "id": "m5",
+      "brand": "教学",
+      "model": "M5 · DDR5",
+      "part": "LAB-M5",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "socket": {"raw":"S1","unit":"","value":"S1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "chipset": {"raw":"M","unit":"","value":"M","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "form": {"raw":"mATX","unit":"","value":"mATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "memory": {"raw":"DDR5","unit":"","value":"DDR5","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "slots": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "capacity": {"raw":"64","unit":"GB","value":64,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"PCIe","unit":"","value":"PCIe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "disk": {"raw":"M.2","unit":"","value":"M.2","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "power": {"raw":"24+8","unit":"","value":"24+8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "outputs": {"raw":"HDMI","unit":"","value":"HDMI","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "board",
+      "id": "m4",
+      "brand": "教学",
+      "model": "M4 · DDR4",
+      "part": "LAB-M4",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "socket": {"raw":"S1","unit":"","value":"S1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "chipset": {"raw":"M","unit":"","value":"M","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "form": {"raw":"mATX","unit":"","value":"mATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "memory": {"raw":"DDR4","unit":"","value":"DDR4","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "slots": {"raw":"4","unit":"","value":4,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "capacity": {"raw":"64","unit":"GB","value":64,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"PCIe","unit":"","value":"PCIe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "disk": {"raw":"M.2","unit":"","value":"M.2","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "power": {"raw":"24+8","unit":"","value":"24+8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "outputs": {"raw":"HDMI","unit":"","value":"HDMI","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "ram",
+      "id": "d5",
+      "brand": "教学",
+      "model": "D5 · 16 GB × 2",
+      "part": "LAB-D5",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "memory": {"raw":"DDR5","unit":"","value":"DDR5","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "form": {"raw":"UDIMM","unit":"","value":"UDIMM","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "capacity": {"raw":"16","unit":"GB","value":16,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "count": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "speed": {"raw":"5600","unit":"MT/s","value":5600,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"34","unit":"mm","value":34,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "ram",
+      "id": "d4",
+      "brand": "教学",
+      "model": "D4 · 8 GB × 2",
+      "part": "LAB-D4",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "memory": {"raw":"DDR4","unit":"","value":"DDR4","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "form": {"raw":"UDIMM","unit":"","value":"UDIMM","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "capacity": {"raw":"8","unit":"GB","value":8,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "count": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "speed": {"raw":"3200","unit":"MT/s","value":3200,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"46","unit":"mm","value":46,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "disk",
+      "id": "s1",
+      "brand": "教学",
+      "model": "N1 · 1 TB",
+      "part": "LAB-S1",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "kind": {"raw":"SSD","unit":"","value":"SSD","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "capacity": {"raw":"1000","unit":"GB","value":1000,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "form": {"raw":"2280","unit":"","value":"2280","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"80","unit":"mm","value":80,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"M.2","unit":"","value":"M.2","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "protocol": {"raw":"NVMe","unit":"","value":"NVMe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "disk",
+      "id": "s2",
+      "brand": "教学",
+      "model": "N2 · 2 TB",
+      "part": "LAB-S2",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "kind": {"raw":"SSD","unit":"","value":"SSD","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "capacity": {"raw":"2000","unit":"GB","value":2000,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "form": {"raw":"2280","unit":"","value":"2280","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"80","unit":"mm","value":80,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "bus": {"raw":"M.2","unit":"","value":"M.2","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "protocol": {"raw":"NVMe","unit":"","value":"NVMe","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "psu",
+      "id": "p4",
+      "brand": "教学",
+      "model": "P4 · 450 W",
+      "part": "LAB-P4",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "form": {"raw":"ATX","unit":"","value":"ATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"140","unit":"mm","value":140,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"450","unit":"W","value":450,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "plugs": {"raw":"1","unit":"","value":1,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "power": {"raw":"24+8","unit":"","value":"24+8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "psu",
+      "id": "p6",
+      "brand": "教学",
+      "model": "P6 · 650 W",
+      "part": "LAB-P6",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "form": {"raw":"ATX","unit":"","value":"ATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "length": {"raw":"150","unit":"mm","value":150,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "watts": {"raw":"650","unit":"W","value":650,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "plugs": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "power": {"raw":"24+8","unit":"","value":"24+8","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "cooler",
+      "id": "air",
+      "brand": "教学",
+      "model": "轻塔 · 145 mm",
+      "part": "LAB-AIR",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "kind": {"raw":"风冷","unit":"","value":"风冷","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "socket": {"raw":"S1","unit":"","value":"S1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "mount": {"raw":"true","unit":"","value":true,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"145","unit":"mm","value":145,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "clearance": {"raw":"37","unit":"mm","value":37,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "cooler",
+      "id": "tower",
+      "brand": "教学",
+      "model": "双塔 · 160 mm",
+      "part": "LAB-TOWER",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "kind": {"raw":"风冷","unit":"","value":"风冷","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "socket": {"raw":"S1","unit":"","value":"S1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "mount": {"raw":"true","unit":"","value":true,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"160","unit":"mm","value":160,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "clearance": {"raw":"36","unit":"mm","value":36,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "case",
+      "id": "small",
+      "brand": "教学",
+      "model": "方盒 · 限长 300 mm",
+      "part": "LAB-SMALL",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "form": {"raw":"mATX","unit":"","value":"mATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "psu": {"raw":"ATX","unit":"","value":"ATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "limit": {"raw":"300","unit":"mm","value":300,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"158","unit":"mm","value":158,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "drives": {"raw":"2","unit":"","value":2,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "fans": {"raw":"前 2 后 1","unit":"","value":"前 2 后 1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "radiator": {"raw":"前置 240","unit":"","value":"前置 240","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "depth": {"raw":"150","unit":"mm","value":150,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    },
+    {
+      "category": "case",
+      "id": "large",
+      "brand": "教学",
+      "model": "远山 · 限长 340 mm",
+      "part": "LAB-LARGE",
+      "revision": "R1",
+      "aliases": [],
+      "specs": {
+        "form": {"raw":"mATX","unit":"","value":"mATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "psu": {"raw":"ATX","unit":"","value":"ATX","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "limit": {"raw":"340","unit":"mm","value":340,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "height": {"raw":"168","unit":"mm","value":168,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "drives": {"raw":"3","unit":"","value":3,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "fans": {"raw":"前 3 后 1","unit":"","value":"前 3 后 1","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "radiator": {"raw":"前置 360","unit":"","value":"前置 360","status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"},
+        "depth": {"raw":"180","unit":"mm","value":180,"status":"given","source":"manual","checked":"2026-12-19","condition":"标准风冷布局"}
+      }
+    }
+  ],
+  "support": [
+    {
+      "board": "m5",
+      "product": "c4",
+      "revision": "R1",
+      "product_revision": "R1",
+      "slot": "CPU",
+      "condition": "标准风冷布局",
+      "supported": true,
+      "minimum": "V2",
+      "page": "第 1 页",
+      "source": "manual"
+    },
+    {
+      "board": "m5",
+      "product": "c8",
+      "revision": "R1",
+      "product_revision": "R1",
+      "slot": "CPU",
+      "condition": "标准风冷布局",
+      "supported": true,
+      "minimum": "V2",
+      "page": "第 1 页",
+      "source": "manual"
+    },
+    {
+      "board": "m4",
+      "product": "c4",
+      "revision": "R1",
+      "product_revision": "R1",
+      "slot": "CPU",
+      "condition": "标准风冷布局",
+      "supported": true,
+      "minimum": "V2",
+      "page": "第 1 页",
+      "source": "manual"
+    },
+    {
+      "board": "m4",
+      "product": "c8",
+      "revision": "R1",
+      "product_revision": "R1",
+      "slot": "CPU",
+      "condition": "标准风冷布局",
+      "supported": true,
+      "minimum": "V2",
+      "page": "第 1 页",
+      "source": "manual"
+    }
+  ],
+  "quotes": [
+    {
+      "id": "q-c4",
+      "items": {
+        "c4": 1
+      },
+      "unit": "single",
+      "fen": 80000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-c8",
+      "items": {
+        "c8": 1
+      },
+      "unit": "single",
+      "fen": 150000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-mini",
+      "items": {
+        "mini": 1
+      },
+      "unit": "single",
+      "fen": 188000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-max",
+      "items": {
+        "max": 1
+      },
+      "unit": "single",
+      "fen": 209000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-m5",
+      "items": {
+        "m5": 1
+      },
+      "unit": "single",
+      "fen": 80000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-m4",
+      "items": {
+        "m4": 1
+      },
+      "unit": "single",
+      "fen": 53000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-d5",
+      "items": {
+        "d5": 1
+      },
+      "unit": "single",
+      "fen": 54000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-d4",
+      "items": {
+        "d4": 1
+      },
+      "unit": "single",
+      "fen": 27000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-s1",
+      "items": {
+        "s1": 1
+      },
+      "unit": "single",
+      "fen": 42000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-s2",
+      "items": {
+        "s2": 1
+      },
+      "unit": "single",
+      "fen": 72000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-p4",
+      "items": {
+        "p4": 1
+      },
+      "unit": "single",
+      "fen": 24000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-p6",
+      "items": {
+        "p6": 1
+      },
+      "unit": "single",
+      "fen": 45000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-air",
+      "items": {
+        "air": 1
+      },
+      "unit": "single",
+      "fen": 11000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-tower",
+      "items": {
+        "tower": 1
+      },
+      "unit": "single",
+      "fen": 23900,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-small",
+      "items": {
+        "small": 1
+      },
+      "unit": "single",
+      "fen": 24900,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-large",
+      "items": {
+        "large": 1
+      },
+      "unit": "single",
+      "fen": 36900,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    },
+    {
+      "id": "q-kit",
+      "items": {
+        "c8": 1,
+        "m5": 1
+      },
+      "unit": "bundle",
+      "fen": 210000,
+      "channel": "教学商店",
+      "condition": "全新",
+      "day": "2026-12-19",
+      "expires": null,
+      "eligible": true,
+      "exclusive": "不叠加",
+      "source": "prices"
+    }
+  ],
+  "groups": [
+    {
+      "id": "render",
+      "platform": "M5 · 32 GB",
+      "software": "模拟器 1.0",
+      "driver": "1.0",
+      "load": "渲染",
+      "settings": "默认",
+      "metric": "教学分数",
+      "direction": "higher",
+      "unit": "分",
+      "source": "test"
+    }
+  ],
+  "results": [
+    {
+      "group": "render",
+      "product": "c4",
+      "value": 100,
+      "location": "表 3 行 1",
+      "kind": "simulated"
+    },
+    {
+      "group": "render",
+      "product": "c8",
+      "value": 164,
+      "location": "表 3 行 2",
+      "kind": "simulated"
+    }
+  ],
+  "manifest": {"counts":{"groups":1,"items":17,"quotes":17,"results":2,"sources":3,"support":4},"sha256":"c469ddb31db5f75cc9d63cf2d6fcc1b742296b5c6ae8016c5d20415fb80bca75"}
+}

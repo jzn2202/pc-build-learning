@@ -1,3 +1,4 @@
+import { benchTabs } from './lab.js'
 import {
   $,
   api,
@@ -45,6 +46,7 @@ function items(report) {
 export function bench() {
   const d = state.draft
   return (
+    benchTabs() +
     heading(
       '旧机升级练习',
       '虚构教学配置，价格不代表市场行情',

@@ -31,7 +31,7 @@ class LearningTests(unittest.TestCase):
                                           json={"theme": "dark"}).status_code, 200)
         self.client = self.boot()
         self.assertEqual(self.state()["theme"], "dark")
-        self.assertEqual(self.client.get("/api/v1/health").json()["schema_version"], 2)
+        self.assertEqual(self.client.get("/api/v1/health").json()["schema_version"], 3)
 
     def test_local_boundary(self):
         self.assertEqual(self.client.get("/", headers={"Host": "example.test"}).status_code, 403)

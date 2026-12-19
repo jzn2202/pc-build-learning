@@ -272,7 +272,7 @@ export function mine() {
     `<div class="split"><div class="stack">
     <section class="panel box"><h2>快速入门</h2>${row('lesson/' + progress().section, 'CPU 的核心、线程、频率与性能', 'book-open', '已完成 ' + summary().done + ' / ' + summary().total + ' 个任务点')}
     ${row(mistakes().length ? 'quiz/' + mistakes()[0] : 'quiz', mistakes().length ? '复习错题' : '章节测验', 'clipboard-check', `累计答对 ${a.filter((x) => x.correct).length} / ${a.length} 次 · ${mistakes().length} 道待复习`)}</section>
-    <section class="panel box"><h2>我的方案</h2>${b.map((v, i) => row('saved/' + v.id, v.name, 'pc-case', when(v.created) + ' · 教学快照 ' + (b.length - i))).join('') || empty('暂无方案，先去工作台完成一次选配。')}${link('bench', '打开装机工作台', 'more')}</section>
+    <section class="panel box"><h2>我的方案</h2>${b.map((v, i) => row('saved/' + v.id, v.name, 'pc-case', when(v.created) + ' · 教学快照 ' + (b.length - i))).join('') || empty('暂无方案，先去工作台完成一次选配。')}${link('bench', '旧机升级', 'more') + '　' + link('lab', '整机方案记录', 'more')}</section>
     <section class="panel box"><h2>测验历史</h2>${a.map((v, i) => row('quiz/' + v.question, v.title, v.correct ? 'circle-check' : 'circle-x', (a.slice(i + 1).some((x) => x.question === v.question) ? '复练' : '首次') + ' · ' + when(v.created) + ' · ' + (v.correct ? '正确' : '错误') + ' · ' + v.selected)).join('') || empty('暂无答题记录')}</section></div>
     <div class="side">${notes()}</div></div>`
   )
