@@ -40,12 +40,13 @@ def changes(old, new):
     )
 
 
-def store_snapshot(db, name, selection, course, cat, report, passed, parent=None, diff=None):
+def store_snapshot(db, name, selection, course, cat, report, passed, parent=None, diff=None, decisions=None):
     ids = [v for v in selection.parts.values() if v]
     if selection.layout.second:
         ids.append(selection.layout.second)
     snapshot = dict(
-        selection=selection.model_dump(exclude={"name", "course"}),
+        selection=selection.model_dump(exclude={"name", "course", "decision_refs"}),
+        decisions=decisions or {},
         report=report,
         course=course,
         passed=passed,

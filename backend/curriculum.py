@@ -41,6 +41,25 @@ def load_courses():
 COURSES = load_courses()
 
 
+def load_topics():
+    topics = {}
+    for topic in json.loads((CONTENT / "topics.json").read_text("utf8")):
+        key = topic["key"]
+        course = COURSES.get(topic["course"])
+        if key in topics or not course or topic["section"] not in range(len(course["sections"])):
+            raise ValueError(f"{key} 专题重复或关联章节无效")
+        if not topic["steps"] or len(topic["options"]) < 2 or topic["answer"] not in range(len(topic["options"])):
+            raise ValueError(f"{key} 专题内容或答案无效")
+        for title, text in topic["steps"] + topic["options"]:
+            if not title.strip() or not text.strip():
+                raise ValueError(f"{key} 缺少正文或选项解析")
+        topics[key] = topic
+    return topics
+
+
+TOPICS = load_topics()
+
+
 def assess(course, selection, report, catalog):
     if course not in COURSES or course == "cpu":
         raise ValueError("未知的整机课程实践")

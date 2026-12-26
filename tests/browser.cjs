@@ -58,7 +58,10 @@ async function test() {
       page.locator(sel).getByText(s, { exact: false }).first().waitFor()
     const snap = async (name) => {
       const file = path.join(screenshots, name + '.png')
-      if (fs.existsSync(file) && process.env.PC_LEARN_SCREENSHOTS !== '1')
+      if (
+        fs.existsSync(file) &&
+        !['1', name].includes(process.env.PC_LEARN_SCREENSHOTS)
+      )
         return
       await page.evaluate(() =>
         Promise.all([...document.images].map((im) => im.decode())),
@@ -113,8 +116,107 @@ async function test() {
     assert.equal(await page.inputValue('[data-layout=monitor]'), '1440p144')
     await click('.plan-back a')
     await has('已保存到本机')
+    await click('a[href="#decisions/cpu"]')
+    for (const kind of [
+      'cpu',
+      'gpu',
+      'board',
+      'disk',
+      'psu',
+      'cooler',
+      'case',
+    ]) {
+      await click('.parts-path a[href="#decisions/' + kind + '"]')
+      await page.waitForSelector(
+        '.parts-path a[aria-current][href="#decisions/' + kind + '"]',
+      )
+      await has('整机 ¥', '#choiceReport')
+      assert.ok((await page.locator('.choice-grid input').count()) >= 2)
+    }
+    await click('.parts-path a[href="#decisions/ram"]')
+    await has('峰值出现时')
+    await click('input[name=candidate][value="1"]')
+    await has('需求单内存峰值', '#choiceReport')
+    await click('input[name=candidate][value="0"]')
+    const reason = '轮流运行需 20 GB，32 GB 还有余量。'
+    await page.fill('[name=reason]', reason)
+    await page.fill('[name=alternative]', '16 GB 容量不足，代际也不符。')
+    await page.fill('[name=evidence]', '教学手册 R1 · 内存规格')
+    await page.fill('[name=pending]', '实际负载下的占用峰值')
+    await click('input[name=candidate][value="1"]')
+    assert.equal(await page.inputValue('[name=reason]'), '')
+    await page.fill('[name=reason]', '另一个候选，暂不采用')
+    await click('input[name=candidate][value="0"]')
+    assert.equal(await page.inputValue('[name=reason]'), reason)
+    await click('#choiceForm a[href="#lesson/ram/0"]')
+    await click('article a[href="#decisions/ram"]')
+    await has('页内暂存')
+    assert.equal(await page.inputValue('[name=reason]'), reason)
+    await click('#saveDecision')
+    await has('已记录 1 / 8')
+    await page.reload()
+    await has(reason, '#chosenList')
+    await has('6,569', '#choiceReport')
+    await snap('decisions')
+    await click('#decisions a[href="#lab/plan"]')
+    await has('6,569')
+    await page.selectOption('#pick-ram', 'd4')
+    await has('需求单内存峰值', '#labReport')
+    await click('#saveLab')
+    await has('不附上原型号的理由', '#modal')
+    await click('[data-close]')
+    await click('#resetLab')
+    await has('6,569')
+    await click('#saveLab')
+    await has('1 项选件记录', '#modal')
+    await click('#labCommit')
+    await click('#labSaved button')
+    await click('.choice-history summary')
+    await has(reason, '.choice-history')
+    await click('[data-close]')
+    await page.selectOption('#pick-disk', 's2')
+    await has('6,869')
+    await click('#saveLab')
+    await page.fill('#labName', '换成两 TB 硬盘')
+    await click('#labCommit')
+    await has('换成两 TB 硬盘')
+    await click('#labSaved button')
+    await click('#modal a[href^="#compare/"]')
+    await has('减少 ¥ 300')
+    await has('N2 · 2 TB', '.compare-row.changed')
+    await click('.compare-picks a')
+    await has('增加 ¥ 300')
+    await page.locator('#toast').waitFor({ state: 'hidden' })
+    await snap('compare-builds')
+    await click('main a[href="#lab"]')
+    await has('3,159')
     await click('nav a[href="#courses"]')
     await has('硬件课程', 'main h1')
+    await click('a[href="#topic/display"]')
+    await has('显示器与显示链路', 'main h1')
+    await click('[data-topic-answer="0"]')
+    await has('转接器的限制仍在', '#topicCheck')
+    await click('#topicRetry')
+    await click('[data-topic-answer="1"]')
+    await has('回答正确', '#topicCheck')
+    await page.reload()
+    await has('已答 2 次', '#topicCheck')
+    await snap('topic-display')
+    for (const [key, i] of Object.entries({
+      upgrade: 0,
+      software: 2,
+      research: 1,
+      inspection: 0,
+    })) {
+      await click('#topicMenu a[href="#topic/' + key + '"]')
+      await page.waitForSelector(
+        '#topicMenu .current[href="#topic/' + key + '"]',
+      )
+      await click('[data-topic-answer="' + i + '"]')
+      await has('回答正确', '#topicCheck')
+    }
+    await click('main a[href="#courses"]')
+    await has('最近答对 5 / 5')
     assert.equal(await page.locator('.subject').count(), 8)
     await click('.subject[href="#courses/cpu"]')
     await has('0%')
@@ -124,7 +226,10 @@ async function test() {
     await click('a[href="#courses/cpu/resources"]')
     await has('原始资料')
     await click('nav a[href="#home"]')
-    await click('.hero a')
+    await page.waitForSelector('.hero a[href="#lesson/ram/0"]')
+    await click('nav a[href="#courses"]')
+    await click('.subject[href="#courses/cpu"]')
+    await click('main a[href="#lesson/0"]')
     await click('#mode')
     await has('需要 8 轮')
     await click('#complete')
@@ -348,6 +453,12 @@ async function test() {
     await has('确认导入', '#modal')
     await Promise.all([page.waitForEvent('load'), click('#applyChange')])
     await has('导入前')
+    await page.goto(url2 + '#decisions/ram')
+    await has('请重新核查后保存')
+    await has('已记录 0 / 8')
+    await click('#saveDecision')
+    await has('已记录 1 / 8')
+    assert.equal(await page.locator('#choiceForm .lab-warn').count(), 0)
     await click('nav a[href="#bench"]')
     await click('main a[href="#lab"]')
     await has('3,160')
@@ -372,6 +483,10 @@ async function test() {
       for (const target of [
         'home',
         'foundations',
+        'decisions/ram',
+        'compare',
+        'topic/display',
+        'topic/software',
         'lab/plan',
         'courses',
         'courses/cpu',
@@ -409,6 +524,16 @@ async function test() {
           if (width === 390) await snap('foundations-mobile')
         }
         if (target === 'lab/plan') await has('6,569')
+        if (target === 'compare') await has('配件对照')
+        if (target === 'topic/display') {
+          await has('已答 2 次', '#topicCheck')
+          if (width === 390) await snap('topic-mobile')
+        }
+        if (target === 'decisions/ram') {
+          await has(reason, '#chosenList')
+          await has('6,569', '#choiceReport')
+          if (width === 390) await snap('decisions-mobile')
+        }
         await page.waitForTimeout(110)
         const extra = await page.evaluate(
           () => document.documentElement.scrollWidth - innerWidth,

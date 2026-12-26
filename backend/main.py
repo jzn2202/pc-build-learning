@@ -9,7 +9,8 @@ import secrets
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from .curriculum import COURSES
+from .curriculum import COURSES, TOPICS
+from .decisions import DecisionEdit, prepare
 from pydantic import BaseModel, Field
 
 from .maintenance import register
@@ -49,6 +50,11 @@ class Edit(Record):
 
 class PlanEdit(Record):
     plan: StudyPlan
+
+
+class TopicAnswer(BaseModel):
+    choice: int = Field(strict=True, ge=0)
+    event_id: str = Field(min_length=8, max_length=80)
 
 
 class Save(BaseModel):
@@ -123,7 +129,7 @@ def create_app(folder: Path, instance=None, port=8765):
                       for r in db.execute("SELECT * FROM events ORDER BY seq DESC")]
             theme, generation = db.execute("SELECT theme,generation FROM settings").fetchone()
         draft = Draft(**records.get("draft", {}).get("value", {}))
-        return dict(theme=theme, records=records, events=events, library=library, plan=plan,
+        return dict(theme=theme, records=records, events=events, library=library, plan=plan, topics=TOPICS,
                     sections=library["cpu"]["sections"], questions=library["cpu"]["questions"], generation=generation, cpus=CPUS,
                     draft=draft, report=diagnose(draft))
 
@@ -141,7 +147,9 @@ def create_app(folder: Path, instance=None, port=8765):
                               (kind, course)).fetchone()
             if obj.base_revision != (prev["revision"] if prev else 0):
                 raise HTTPException(409, "另一页面已保存更改。请复制当前输入，再刷新对照。")
-            if callable(value):
+            if kind == "decision":
+                value = prepare(db, course, value)
+            elif callable(value):
                 value = value(json.loads(prev["value"]) if prev else {})
             elif kind == "progress" and prev:
                 # An older open tab cannot silently replace detailed chapter progress.
@@ -168,6 +176,10 @@ def create_app(folder: Path, instance=None, port=8765):
     @api.put("/drafts/foundations")
     def save_plan(obj: PlanEdit):
         return update("plan", obj, obj.plan.model_dump(), "foundations")
+
+    @api.put("/decisions/{course}")
+    def save_decision(course: str, obj: DecisionEdit):
+        return update("decision", obj, obj.decision, course)
 
     @api.put("/notes/{course}")
     def note(course: str, obj: Note):
@@ -228,6 +240,19 @@ def create_app(folder: Path, instance=None, port=8765):
         with database(path, write=True) as db:
             add_event(db, "build-" + obj.event_id, "build", data)
         return dict(id="build-" + obj.event_id, **data)
+
+    @api.post("/topics/{key}/attempts")
+    def topic_attempt(key: str, obj: TopicAnswer):
+        topic = TOPICS.get(key)
+        if not topic or obj.choice >= len(topic["options"]):
+            raise HTTPException(422, "专题或选项不存在")
+        selected, explanation = topic["options"][obj.choice]
+        data = dict(topic=key, version="topics-v1", title=topic["question"], choice=obj.choice,
+                    correct=obj.choice == topic["answer"], selected=selected, explanation=explanation,
+                    solution=topic["options"][topic["answer"]][0])
+        with database(path, write=True) as db:
+            add_event(db, "topic-" + obj.event_id, "topic", data)
+        return data
 
     @api.post("/attempts")
     def attempt(obj: Answer):

@@ -61,6 +61,35 @@ class CourseTests(TestCase):
         self.send("reading/gpu/cores", 422, offset=1, completed=True, base_revision=4)
         self.send("attempts", 422, question=0, choice=1, course="unknown", event_id="unknown-test")
 
+    def test_topic_attempts_and_previous_backups(self):
+        topics = self.state()["topics"]
+        self.assertEqual(set(topics), {"display", "upgrade", "software", "research", "inspection"})
+        previous = self.send("backups")
+        manifest = self.folder / "backups" / previous["id"] / "manifest.json"
+        previous.update(app="0.4.0-dev", resources=resources(topics=False))
+        manifest.write_text(json.dumps(previous), "utf8")
+        for key, topic in topics.items():
+            path = f"topics/{key}/attempts"
+            self.send(path, 422, choice=99, event_id="bad-choice")
+            for i, (option, why) in enumerate(topic["options"]):
+                data = dict(choice=i, event_id=f"test-{key}-{i}")
+                result = self.send(path, **data)
+                self.assertEqual(result, self.send(path, **data))
+                self.assertEqual(result["correct"], i == topic["answer"])
+                self.assertEqual((result["selected"], result["explanation"]), (option, why))
+            self.send(path, 409, choice=0, event_id=data["event_id"])
+        self.start()
+        self.assertEqual(len(self.state()["events"]), 15)
+        self.assertFalse(self.state()["records"])
+        latest = self.send("backups")
+        self.assertEqual(latest["counts"]["attempts"], 0)
+        self.assertEqual(latest["counts"]["topic_attempts"], 15)
+        self.send("restores/apply", **self.send("restores/preview", id=previous["id"]))
+        self.assertFalse(self.state()["events"])
+        self.headers["X-Generation"] = self.state()["generation"]
+        self.send("restores/apply", **self.send("restores/preview", id=latest["id"]))
+        self.assertEqual(len(self.state()["events"]), 15)
+
     def test_hardware_tasks(self):
         for k, c in COURSES.items():
             if k == "cpu":

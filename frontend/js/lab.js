@@ -7,6 +7,7 @@ import {
   historyActions,
 } from './layout.js'
 import { peak } from './foundations.js'
+import { decisionRefs, decisionHistory, planSelection } from './decisions.js'
 import {
   $,
   course,
@@ -93,10 +94,13 @@ export async function bindLab(plan = null) {
   const exercise = state.current === 'cpu' ? null : course()
   const needs = plan?.value
   const memory = needs && peak(needs)
+  const refs = plan ? decisionRefs(version) : {}
   let revision = 0
   function draw() {
     const task = exercise?.practice,
-      draftId = plan ? 'plan/' + plan.revision : exercise?.id || scenario
+      draftId = plan
+        ? 'plan/' + plan.revision + '/' + JSON.stringify(refs)
+        : exercise?.id || scenario
     const [name, goal, budget, parts] = task
       ? [task.label, task.description, task.budget, task.parts]
       : plan
@@ -108,32 +112,25 @@ export async function bindLab(plan = null) {
           ]
         : scenarios[scenario]
     if (!drafts.has(draftId))
-      drafts.set(draftId, {
-        parts: { ...parts },
-        budget,
-        kits: true,
-        version,
-        ...(plan
-          ? {
-              layout: {
-                study_plan: needs,
-                reused: {},
-                fans: 1,
-                monitor: needs.monitor,
-                peripherals: needs.peripherals,
-                workload: 'gaming',
-              },
-            }
-          : {}),
-        ...(task ? { course: exercise.id } : {}),
-      })
+      drafts.set(
+        draftId,
+        plan
+          ? planSelection(data, needs)
+          : {
+              parts: { ...parts },
+              budget,
+              kits: true,
+              version,
+              ...(task ? { course: exercise.id } : {}),
+            },
+      )
     const draft = drafts.get(draftId)
     root.innerHTML = `<div class="section"><h1>${task ? esc(exercise.name) + ' · 课后实践' : '整机选配'}</h1><button id="saveLab" class="btn primary" disabled>${icon('save', 17)}保存方案</button></div>
   ${
     task
       ? `<div id="exerciseHint" class="outcome">${exercise.passed ? '已完成本课实践，可再次练习。' : '只需更换本课配件，通过检查后保存方案即可完成实践。'}</div>`
       : plan
-        ? `<div class="outcome plan-back">${link('foundations', '返回需求单', 'more')}<span>${esc(needs.game.trim() || '游戏与画质待确认')} · 内存峰值${memory === null ? '待确认' : memory + ' GB'}</span></div>`
+        ? `<div class="outcome plan-back">${link('foundations', '返回需求单', 'more')}<span>${esc(needs.game.trim() || '游戏与画质待确认')} · 内存峰值${memory === null ? '待确认' : memory + ' GB'}</span>${link('decisions/cpu', '我的选件单 · ' + Object.keys(refs).length + '/8', 'more')}</div>`
         : `<div class="scenario-list">${Object.entries(scenarios)
             .map(
               ([k, [title]], i) =>
@@ -268,7 +265,9 @@ export async function bindLab(plan = null) {
               esc(entry.name),
               `<div class="actions"><a class="btn" href="/api/v1/lab/saved/${entry.id}/export" download>导出 JSON</a><button id="reviewSnapshot" class="btn soft">按当前资料复评</button></div>
                <small>教学包 v${entry.selection.version} · 预算 ${money(entry.selection.budget * 100)}</small>
+               ${data.saved.length>1?link('compare/'+entry.id,'与另一方案比较'+icon('arrow-right',15),'more chapter'):''}
                ${entry.changes ? comparison(entry.changes) : ''}
+               ${decisionHistory(entry)}
                <div class="lab-history">${kinds.map((k) => `<div class="row"><b class="grow">${esc(fields[k].name)}</b>${esc(entry.report.models[k])}${k === 'ram' ? ' × ' + (entry.selection.layout?.ram_sets || 1) + ' 套' : ''}</div>`).join('')}${entry.report.additional ? `<p>第二块盘　${esc(entry.report.additional)}</p>` : ''}${summary(entry.report)}</div>`,
             )
             historyActions(entry, summary, async () => {
@@ -279,9 +278,11 @@ export async function bindLab(plan = null) {
       )
     }
     save.onclick = () => {
+      const matching = plan ? decisionRefs(version, draft.parts) : {}
+      const omitted = Object.keys(refs).filter((k) => !matching[k])
       popup(
         '保存整机方案',
-        `<label>方案名称<input id="labName" maxlength="80" value="${esc(name)} · ${data.saved.length + 1}"></label><p>保存当前选件、预算、教学报价和检查结果。${task ? '只计入当前课程的实践。' : '不计入课程实践。'}</p><button class="btn primary full" id="labCommit">确认保存</button>`,
+        `<label>方案名称<input id="labName" maxlength="80" value="${esc(name)} · ${data.saved.length + 1}"></label><p>保存当前选件、预算、教学报价和检查结果。${task ? '只计入当前课程的实践。' : '不计入课程实践。'}</p>${plan ? `<p>随方案保存需求单及 ${Object.keys(matching).length} 项选件记录。${omitted.length ? '已更换' + omitted.map((k) => esc(fields[k].name)).join('、') + '，不附上原型号的理由。' : ''}</p>` : ''}<button class="btn primary full" id="labCommit">确认保存</button>`,
       )
       $('#labCommit').onclick = async (e) => {
         const btn = e.currentTarget
@@ -289,7 +290,11 @@ export async function bindLab(plan = null) {
         try {
           const name = $('#labName').value.trim()
           if (!name) throw Error('请填写方案名称')
-          const saved = await api('lab/save', 'POST', { ...draft, name })
+          const saved = await api('lab/save', 'POST', {
+            ...draft,
+            name,
+            decision_refs: matching,
+          })
           if (exercise && saved.passed) {
             exercise.passed = true
             if (root.isConnected)

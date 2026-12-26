@@ -196,10 +196,10 @@ const status = {
 }
 const money = (fen) =>
   '¥ ' + (fen / 100).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
-export function comparison(diff) {
+export function comparison(diff, historical = false) {
   const { checks, delta, bundles } = diff
   return `<section class="impact"><h3>变化对照</h3><p>${delta === null ? '存在缺价项，不计算差额' : delta === 0 ? '总额不变' : (delta > 0 ? '增加 ' : '减少 ') + money(Math.abs(delta))}</p>
- ${bundles.length ? '<p>原套餐失效，已重新计价。</p>' : ''}
+ ${bundles.length ? (historical ? '<p>两次核价采用的套餐不同。</p>' : '<p>原套餐失效，已重新计价。</p>') : ''}
  ${checks.map((c) => `<details><summary>${esc(c.title)} · ${c.before === c.after ? '条件变化' : (status[c.before] || '未检查') + ' → ' + (status[c.after] || '未检查')}</summary><p>原来　${esc(c.previous || '未检查')}</p><p>现在　${esc(c.reason || '未检查')}</p></details>`).join('') || '<small>检查项没有变化。</small>'}</section>`
 }
 

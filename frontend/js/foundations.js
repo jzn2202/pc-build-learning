@@ -194,7 +194,10 @@ export function bindFoundations() {
  <p>${gb === null ? '确认虚拟机数量和运行方式后再估算峰值。' : p.timing === 'together' ? `同时运行时相加，8 + 10 + 6 × ${p.machines} = ${gb} GB。` : `轮流运行时取较大值，游戏共 18 GB，虚拟机共 ${8 + vm} GB，峰值为 ${gb} GB。`}</p>
  <p>${missing.length ? '待补充　' + missing.join('、') : '接下来，查找同条件的游戏实测。'}</p>`
     $('#planLab').innerHTML = saved
-      ? link('lab/plan', '带入整机选配' + icon('arrow-right', 16), 'btn soft')
+      ? '<div class="actions">' +
+        link('lab/plan', '带入整机选配' + icon('arrow-right', 16), 'btn soft') +
+        link('decisions/cpu', '逐件选配与记录', 'more') +
+        '</div>'
       : '<small>保存后可把预算、外设费用和显示目标带入工作台。</small>'
   }
   form.oninput = refresh

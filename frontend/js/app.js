@@ -1,5 +1,8 @@
 import { lab, bindLab } from './lab.js'
 import { foundations, bindFoundations } from './foundations.js'
+import { decisions, bindDecisions } from './decisions.js'
+import { topic, bindTopic } from './topics.js'
+import { compareBuilds, bindCompare } from './compare.js'
 import { maintenance, bindMaintenance } from './maintenance.js'
 import {
   $,
@@ -78,6 +81,13 @@ function search() {
   )
   const targets = [
     [
+      'decisions/cpu',
+      '我的选件单',
+      'boxes',
+      '系统课程',
+      '选择理由 备选 核对资料',
+    ],
+    [
       'foundations',
       '整机基础 · 游戏与虚拟机',
       'boxes',
@@ -85,6 +95,13 @@ function search() {
       '需求单 预算 外设 峰值 并发 内存 显示目标',
     ],
     ...Object.entries(routes).map(([k, [t, ic]]) => [k, t, ic, '导航']),
+    ...Object.values(state.topics).map((t) => [
+      'topic/' + t.key,
+      t.name,
+      'layers',
+      '独立专题',
+      '独立专题 ' + t.goal + t.steps.flat().join(' '),
+    ]),
     ...Object.values(state.library).flatMap((c) => [
       [
         coursePath('', c.id),
@@ -181,7 +198,7 @@ async function render() {
   $('#modal').close()
   let [key, val, sub] = location.hash.slice(1).split('/')
   const scoped =
-    ['courses', 'lesson', 'quiz', 'mine', 'lab'].includes(key) &&
+    ['courses', 'lesson', 'quiz', 'mine', 'lab', 'decisions'].includes(key) &&
     Object.hasOwn(state.library, val)
   state.current = scoped ? val : 'cpu'
   if (scoped) val = sub
@@ -197,6 +214,9 @@ async function render() {
       .filter((e) => e.kind === 'build')
       .findIndex((e) => e.id === val)
   const pages = {
+    compare: compareBuilds,
+    topic,
+    decisions,
     foundations,
     home,
     courses: showLibrary ? library : courses,
@@ -232,8 +252,11 @@ async function render() {
   active =
     {
       lab: 'bench',
+      compare: 'bench',
       lesson: 'courses',
       foundations: 'courses',
+      decisions: 'courses',
+      topic: 'courses',
       part: 'wiki',
       tool: 'tools',
       saved: 'mine',
@@ -252,6 +275,9 @@ async function render() {
   theme(state.theme)
   if (key === 'courses') bindCourse()
   if (key === 'foundations') bindFoundations()
+  if (key === 'decisions') bindDecisions()
+  if (key === 'topic') bindTopic()
+  if (key === 'compare') bindCompare(val, sub)
   if (key === 'lesson' || key === 'mine') cleanup = studyBindings(key, i)
   if ($('#selectCourse'))
     $('#selectCourse').onchange = (e) => (location.hash = e.target.value)

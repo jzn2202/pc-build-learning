@@ -1,3 +1,22 @@
+.topic-page .article h2 {
+  margin: 22px 0 8px;
+  font-size: 19px;
+}
+.topic-page .article p {
+  line-height: 1.9;
+}
+#topicMenu .row.current {
+  padding-inline: 10px;
+  border-radius: 8px;
+  color: var(--blue);
+}
+#topicCheck details {
+  margin: 16px 0;
+}
+#topicCheck summary {
+  cursor: pointer;
+  color: var(--blue);
+}
 .guide-entry {
   margin-bottom: 16px;
 }
@@ -40,6 +59,7 @@
   grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 10px;
 }
+.parts-path a,
 .parts-path button {
   text-align: center;
   background: var(--bg);
@@ -54,10 +74,76 @@
   margin: 0 auto 4px;
 }
 .foundations [aria-pressed='true'],
+.parts-path a[aria-current],
+.parts-path a:hover,
 .parts-path button:hover {
   color: var(--blue);
   background: var(--soft);
   border-color: var(--blue);
+}
+#decisions,
+.choice-history {
+  overflow-wrap: anywhere;
+}
+#decisions .parts-path {
+  margin-bottom: 12px;
+}
+#decisions .parts-path small,
+.choice-grid small,
+.choice-grid strong {
+  display: block;
+}
+#decisions .part {
+  width: 48px;
+}
+#decisions .parts-path a[aria-current] small,
+.choice-grid strong {
+  color: var(--blue);
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.choice-grid label {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+}
+.choice-grid label:has(:checked) {
+  border-color: var(--blue);
+  background: var(--soft);
+}
+.choice-grid input {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin: 0 8px 3px 0;
+  accent-color: var(--blue);
+}
+.choice-grid small {
+  font-weight: 400;
+  margin: 6px 0;
+}
+#choiceForm textarea {
+  resize: vertical;
+  margin-bottom: 16px;
+}
+#choiceReport .cost {
+  font-size: 21px;
+}
+.choice-history {
+  padding: 14px 0;
+}
+.choice-history summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.choice-history p {
+  white-space: pre-wrap;
 }
 #concept {
   padding: 16px 18px;

@@ -1,4 +1,5 @@
 import { summary } from './course.js'
+import { topicLink } from './topics.js'
 import {
   icon,
   lastCourse,
@@ -136,6 +137,7 @@ export function topics() {
       '场景专题',
       '从常用软件和并发任务出发，先理清需求。以下为选型提示。',
     ) +
+    `<div class="panel guide-entry">${topicLink()}</div>` +
     `<div class="cards">${scenes.map(([title, ico, s, t]) => `<section class="panel box"><h2>${icon(ico)}${title}</h2><p>${s}</p>${link('tool/' + t, tools[t][0] + icon('arrow-right', 15), 'more')}</section>`).join('')}</div>`
   )
 }

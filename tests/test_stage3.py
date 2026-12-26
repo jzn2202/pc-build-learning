@@ -135,6 +135,66 @@ class LocalTests(TestCase):
         self.assertEqual(self.get("state")["plan"], dict(revision=1, value=plan))
         self.assertEqual(self.get(export), original)
 
+    def test_saved_comparison(self):
+        def save(**parts):
+            return self.post("lab/save", dict(name="教学方案", version=1, budget=6000,
+                                              parts={**BASE, **parts}))["id"]
+
+        a, b, c = save(), save(disk="s2"), save(gpu="sample")
+        path = f"lab/saved/{a}/compare/"
+        self.assertEqual(self.get(path + b)["delta"], 30000)
+        self.assertEqual(self.get(f"lab/saved/{b}/compare/{a}")["delta"], -30000)
+        self.assertIsNone(self.get(path + c)["delta"])
+        self.assertEqual(self.client.get("/api/v1/" + path + a).status_code, 422)
+        self.assertEqual(self.client.get("/api/v1/" + path + "missing").status_code, 404)
+        self.assertEqual(len(self.get("lab")["saved"]), 3)
+
+    def test_decision_lifecycle(self):
+        plan = dict(budget=8000, peripherals=0, monitor="1080p60", game="", machines=2, timing="together")
+        choice = dict(plan_revision=1, version=1, item="d5", reason="峰值 30 GB，留 2 GB 余量",
+                      evidence="教学规格表", alternative="16 GB 不足", pending="实测待查")
+
+        def put(key="ram", revision=0, **changes):
+            return self.client.put("/api/v1/decisions/" + key, headers=self.headers,
+                                   json=dict(base_revision=revision, decision={**choice, **changes}))
+
+        def write_plan(revision):
+            self.client.put("/api/v1/drafts/foundations", headers=self.headers,
+                            json=dict(base_revision=revision, plan=plan)).raise_for_status()
+
+        self.assertEqual(put().status_code, 409)
+        write_plan(0)
+        for bad in ({"item": "c4"}, {"item": None}, {"item": "unknown"}, {"reason": "  "},
+                    {"evidence": "x" * 401}):
+            self.assertEqual(put(**bad).status_code, 422)
+        self.assertEqual(put(version=2).status_code, 409)
+        self.assertEqual(put("gpu", item=None, reason="先检查核显输出").status_code, 200)
+        self.assertEqual(put().status_code, 200)
+        self.assertEqual(put().status_code, 409)
+        case = dict(version=1, name="选件单", parts=BASE, budget=8000, layout=dict(study_plan=plan),
+                    decision_refs={"ram": 1})
+        self.post("lab/save", {**case, "decision_refs": {"gpu": 1}}, 422)
+        self.post("lab/save", {**case, "layout": {}}, 422)
+        saved = self.post("lab/save", case)
+        backup = self.post("backups")
+        self.assertEqual(put(revision=1, reason="另一个判断").status_code, 200)
+        self.post("lab/save", case, 409)
+        write_plan(1)
+        self.post("lab/save", {**case, "decision_refs": {"ram": 2}}, 409)
+        self.assertEqual(put(revision=2).status_code, 409)
+        export = self.get(f"lab/saved/{saved['id']}/export")
+        self.assertEqual(export["decisions"]["ram"]["reason"], choice["reason"])
+        ticket = self.post(f"lab/saved/{saved['id']}/preview")
+        copy = self.post("lab/recheck", ticket)
+        self.assertEqual(self.get(f"lab/saved/{copy['id']}/export")["decisions"], export["decisions"])
+        preview = self.post("restores/preview", backup)
+        self.assertEqual(preview["after"]["decisions"], 2)
+        self.post("restores/apply", preview)
+        library = self.get("state")["library"]
+        self.assertEqual(library["ram"]["records"]["decision"]["value"]["reason"], choice["reason"])
+        self.assertIsNone(library["gpu"]["records"]["decision"]["value"]["item"])
+        self.assertFalse(library["ram"]["passed"])
+
     def test_restore(self):
         self.note("原文", 0)
         self.post("lab/save", dict(version=1, name="第一套", parts=BASE, budget=6000))

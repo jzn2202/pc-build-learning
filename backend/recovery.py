@@ -12,9 +12,10 @@ from tempfile import TemporaryDirectory
 from .store import database, initialize
 from .catalog import DATA, Catalog, current, canonical
 from .domain import Draft, StudyPlan
-from .curriculum import COURSES, CONTENT
+from .decisions import SavedDecision
+from .curriculum import COURSES, CONTENT, TOPICS
 
-APP_VERSION = "0.4.0-dev"
+APP_VERSION = "0.4.1-dev"
 TABLES = ("settings", "records", "events", "lab_imports", "lab_builds")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -24,11 +25,13 @@ def digest(path):
         return file_digest(f, "sha256").hexdigest()
 
 
-def resources(legacy=False):
+def resources(legacy=False, *, topics=True):
     files = [DATA / "fields.json", DATA / "teaching.json",
              ROOT / "courses" / "cpu.md", ROOT / "courses" / "quiz.json"]
     if not legacy:
         files.extend([CONTENT / "index.json", *(CONTENT / f"{key}.md" for key in COURSES if key != "cpu")])
+        if topics:
+            files.append(CONTENT / "topics.json")
     # A checkout using CRLF has the same course and catalog as an LF checkout.
     return {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
 
@@ -56,7 +59,9 @@ def check(db):
         if course not in COURSES:
             raise ValueError("学习记录的课程不存在")
         v = json.loads(raw)
-        if kind == "draft":
+        if kind == "decision":
+            SavedDecision.model_validate(v).validate_kind(course)
+        elif kind == "draft":
             Draft.model_validate(v)
         elif kind == "progress" and (not isinstance(v, dict) or v.get("section") not in range(len(COURSES[course]["sections"]))):
             raise ValueError("阅读章节引用无效")
@@ -64,6 +69,8 @@ def check(db):
             raise ValueError("笔记格式错误")
     for kind, raw in db.execute("SELECT kind,payload FROM events"):
         v = json.loads(raw)
+        if kind == "topic" and v.get("choice") not in range(len(TOPICS.get(v.get("topic"), {}).get("options", []))):
+            raise ValueError("专题题目引用无效")
         if kind == "quiz" and v.get("question") not in range(len(COURSES.get(v.get("course", "cpu"), {}).get("questions", []))):
             raise ValueError("题目引用无效")
         if kind in ("step", "build"):
@@ -85,8 +92,10 @@ def summary(db):
     if schema(db) == 1:
         return dict(notes=0, attempts=0, builds=0, lab=0, catalog=0)
     return dict(plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[0],
+                decisions=db.execute("SELECT count(*) FROM records WHERE kind='decision'").fetchone()[0],
                 notes=db.execute("SELECT count(*) FROM records WHERE kind LIKE 'note%'").fetchone()[0],
                 attempts=db.execute("SELECT count(*) FROM events WHERE kind='quiz'").fetchone()[0],
+                topic_attempts=db.execute("SELECT count(*) FROM events WHERE kind='topic'").fetchone()[0],
                 builds=db.execute("SELECT count(*) FROM events WHERE kind='build'").fetchone()[0],
                 lab=db.execute("SELECT count(*) FROM lab_builds").fetchone()[0] if schema(db) >= 3 else 0,
                 catalog=current(db).pack.version if schema(db) >= 3 else 0)
@@ -151,10 +160,10 @@ class Recovery:
         meta = json.loads((directory / "manifest.json").read_text("utf8"))
         src = directory / "snapshot.sqlite3"
         legacy = isinstance(meta, dict) and meta.get("app") == "0.3.0"
-        if not isinstance(meta, dict) or meta.get("resources") != resources(legacy):
+        if not isinstance(meta, dict) or meta.get("resources") != resources(legacy, topics=meta.get("app") == APP_VERSION):
             raise ValueError("备份清单或课程、教学包版本不匹配，请核对原始程序文件。")
         if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
-                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", APP_VERSION)):
+                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", "0.4.0-dev", APP_VERSION)):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:

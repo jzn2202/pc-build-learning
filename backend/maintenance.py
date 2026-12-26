@@ -11,8 +11,9 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
 from .curriculum import assess, audit
+from .decisions import freeze
 from .reports import store_snapshot, saved, reassess, changes
-from .catalog import Catalog, FIELDS, TABLES, canonical, current
+from .catalog import Catalog, FIELDS, TABLES, Positive, canonical, current
 from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, gpu_groups
 from .store import database
 
@@ -40,6 +41,7 @@ class Preview(BaseModel):
 
 class SaveLab(Exercise):
     name: str = Field(min_length=1, max_length=80)
+    decision_refs: dict[str, Positive] = Field(default_factory=dict, max_length=8)
 
 
 def diff(before, after):
@@ -162,7 +164,7 @@ def register(app, api, recovery):
         with database(path, write=True) as db:
             cat, report = inspect(db, obj)
             passed = assess(obj.course, obj, report, cat) if obj.course else False
-            return store_snapshot(db, obj.name, obj, obj.course, cat, report, passed)
+            return store_snapshot(db, obj.name, obj, obj.course, cat, report, passed, decisions=freeze(db, obj))
 
     @api.post("/lab/preview")
     def preview_parts(obj: Preview):
@@ -178,6 +180,14 @@ def register(app, api, recovery):
                 raise ValueError("请先解除随附条件，再更换处理器或散热器。")
             after = evaluate(cat, obj.proposed)
         return dict(report=after, changes=changes(before, after))
+
+    @api.get("/lab/saved/{key}/compare/{other}")
+    def compare_saved(key: str, other: str):
+        if key == other:
+            raise ValueError("请选择两个不同的方案版本。")
+        with database(path) as db:
+            a, b = saved(db, key), saved(db, other)
+        return changes(a["report"], b["report"])
 
     @api.get("/lab/saved/{key}/export")
     def export_report(key: str):
@@ -227,6 +237,7 @@ def register(app, api, recovery):
                 False,
                 entry["id"],
                 diff,
+                decisions=entry.get("decisions"),
             )
 
     @api.get("/lab/audit")

@@ -1,3 +1,4 @@
+import { topicLink } from './topics.js'
 import {
   $,
   course,
@@ -101,7 +102,7 @@ export function library() {
   const resume = last.records.progress
   return `<div class="heading"><div><h1>硬件课程</h1><p>共 ${list.length} 门课，每门课独立记录进度与笔记。</p></div>
  ${resume ? link(lessonPath(progress(last.id).section, last.id), '继续学习 · ' + esc(last.name) + icon('arrow-right', 16), 'btn primary') : ''}</div>
- <div class="panel guide-entry">${row('foundations', '整机基础 · 游戏与虚拟机', 'boxes', state.plan ? '查看已保存的需求单，继续整机选配' : '从一份需求单开始，算预算、估内存，再看八类配件如何搭配')}</div>
+ <div class="panel guide-entry">${row('foundations', '整机基础 · 游戏与虚拟机', 'boxes', state.plan ? '查看已保存的需求单，继续整机选配' : '从一份需求单开始，算预算、估内存，再看八类配件如何搭配')}${state.plan ? row('decisions/cpu', '我的选件单', 'clipboard-check', '对比整机费用，记录各门课的选择依据') : ''}</div>
  <div class="subject-filters" aria-label="课程筛选">${[
    ['all', '全部课程'],
    ['started', '学习中'],
@@ -113,7 +114,8 @@ export function library() {
        `<button data-mode-filter="${k}" aria-pressed="${k === 'all'}">${name}</button>`,
    )
    .join('')}</div>
- <div class="subject-list">${list.map(card).join('')}</div><div id="noCourses" hidden>${empty('这个分类下暂时没有课程。')}</div>`
+ <div class="subject-list">${list.map(card).join('')}</div><div id="noCourses" hidden>${empty('这个分类下暂时没有课程。')}</div>
+ <div class="panel spaced">${topicLink()}</div>`
 }
 
 const tabs = [
@@ -223,6 +225,7 @@ export function courses(tab = '') {
     ${next ? `<small>下一个未完成任务</small><p class="task-title">${esc(next.label)}</p>${link(next.url, '前往任务' + icon('arrow-right', 16), 'btn soft full')}` : link(coursePath('records'), '查看学习记录', 'btn soft full')}
     </section>
     <section class="panel box"><h2>课程目标</h2><p>${esc(c.goal)}</p>${link(practicePath(), '前往装机实践' + icon('arrow-right', 16), 'more')}</section>
+    ${state.plan ? `<section class="panel box"><h2>我的选件单</h2><p>${esc(c.records.decision?.value.model || '比较本课候选，看看整机费用和兼容条件会怎样变化。')}</p>${link('decisions/' + c.id, '记录选件理由' + icon('arrow-right', 16), 'more')}</section>` : ''}
    </div></div>`
 }
 

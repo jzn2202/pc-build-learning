@@ -60,6 +60,7 @@ export function lesson(i) {
      <div class="mark-section"><button id="complete" class="btn soft">${reading(i)?.completed ? '已完成 · 取消标记' : '标记本节读完'}</button>
        <small>阅读与测验分别计入进度</small></div>
      <section class="checkpoint" id="check" aria-live="polite">${questionBox(i)}</section>
+     ${state.plan ? row('decisions/' + c.id, '我的选件单 · ' + c.name, 'boxes', '把这节课的判断写入整机案例') : ''}
      <div class="section foot">${link(i ? lessonPath(i - 1) : coursePath(), icon('chevron-left') + (i ? '上一节' : '目录'))}
      ${link(last ? practicePath() : lessonPath(i + 1), (last ? '开始选件' : '下一节') + icon('arrow-right'), 'btn primary')}</div>
     </article><div class="side">
