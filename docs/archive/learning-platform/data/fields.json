@@ -1,0 +1,625 @@
+{
+  "cpu": {
+    "name": "处理器",
+    "rules": [
+      "D01",
+      "D03",
+      "D04",
+      "D09"
+    ],
+    "fields": {
+      "platform": {
+        "label": "平台",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "socket": {
+        "label": "插槽",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "arch": {
+        "label": "架构",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "cores": {
+        "label": "核心数",
+        "type": "positive",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "threads": {
+        "label": "线程数",
+        "type": "positive",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "boost": {
+        "label": "加速频率",
+        "type": "number",
+        "unit": "MHz",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "igpu": {
+        "label": "核显",
+        "type": "boolean",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "memory": {
+        "label": "支持内存",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "watts": {
+        "label": "教学负载",
+        "type": "number",
+        "unit": "W",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "gpu": {
+    "name": "显卡",
+    "rules": [
+      "D03",
+      "D06",
+      "D07",
+      "D09"
+    ],
+    "fields": {
+      "chip": {
+        "label": "芯片",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "vram": {
+        "label": "显存",
+        "type": "number",
+        "unit": "GB",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "vram_type": {
+        "label": "显存类型",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "bus": {
+        "label": "接口",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "length": {
+        "label": "卡长",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "width": {
+        "label": "卡宽",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "height": {
+        "label": "卡厚",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "slots": {
+        "label": "占槽",
+        "type": "positive",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "outputs": {
+        "label": "输出端口",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "watts": {
+        "label": "教学负载",
+        "type": "number",
+        "unit": "W",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "plugs": {
+        "label": "供电插头数",
+        "type": "count",
+        "unit": "",
+        "level": "conditional",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "board": {
+    "name": "主板",
+    "rules": [
+      "D01",
+      "D03",
+      "D04",
+      "D05",
+      "D06",
+      "D09",
+      "D11"
+    ],
+    "fields": {
+      "socket": {
+        "label": "插槽",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "chipset": {
+        "label": "芯片组",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "form": {
+        "label": "板型",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "memory": {
+        "label": "内存代际",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "slots": {
+        "label": "内存槽数",
+        "type": "positive",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "capacity": {
+        "label": "内存上限",
+        "type": "number",
+        "unit": "GB",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "bus": {
+        "label": "扩展槽",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "disk": {
+        "label": "存储接口",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "power": {
+        "label": "供电接口",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "outputs": {
+        "label": "显示输出",
+        "type": "text",
+        "unit": "",
+        "level": "conditional",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "ram": {
+    "name": "内存",
+    "rules": [
+      "D04",
+      "D08"
+    ],
+    "fields": {
+      "memory": {
+        "label": "代际",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "form": {
+        "label": "模组类型",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "capacity": {
+        "label": "单条容量",
+        "type": "number",
+        "unit": "GB",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "count": {
+        "label": "每套条数",
+        "type": "positive",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "speed": {
+        "label": "标称速率",
+        "type": "number",
+        "unit": "MT/s",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "height": {
+        "label": "模组高度",
+        "type": "number",
+        "unit": "mm",
+        "level": "conditional",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "disk": {
+    "name": "硬盘",
+    "rules": [
+      "D05",
+      "D10"
+    ],
+    "fields": {
+      "kind": {
+        "label": "类型",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "capacity": {
+        "label": "容量",
+        "type": "number",
+        "unit": "GB",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "form": {
+        "label": "形态",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "length": {
+        "label": "长度",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "bus": {
+        "label": "接口",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "protocol": {
+        "label": "协议",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "psu": {
+    "name": "电源",
+    "rules": [
+      "D09",
+      "D10"
+    ],
+    "fields": {
+      "form": {
+        "label": "规格",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "length": {
+        "label": "长度",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "watts": {
+        "label": "额定输出",
+        "type": "number",
+        "unit": "W",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "plugs": {
+        "label": "显卡供电头数",
+        "type": "count",
+        "unit": "",
+        "level": "conditional",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "power": {
+        "label": "主板线材",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "cooler": {
+    "name": "散热器",
+    "rules": [
+      "D02",
+      "D08"
+    ],
+    "fields": {
+      "kind": {
+        "label": "类型",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "socket": {
+        "label": "适配插槽",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "mount": {
+        "label": "随附扣具",
+        "type": "boolean",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "height": {
+        "label": "塔高",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "clearance": {
+        "label": "内存净空",
+        "type": "number",
+        "unit": "mm",
+        "level": "conditional",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  },
+  "case": {
+    "name": "机箱",
+    "rules": [
+      "D07",
+      "D08",
+      "D10",
+      "D11"
+    ],
+    "fields": {
+      "form": {
+        "label": "支持板型",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "psu": {
+        "label": "电源规格",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "limit": {
+        "label": "显卡净长",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "height": {
+        "label": "风冷限高",
+        "type": "number",
+        "unit": "mm",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "drives": {
+        "label": "盘位数",
+        "type": "count",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "fans": {
+        "label": "风扇位",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "radiator": {
+        "label": "冷排位",
+        "type": "text",
+        "unit": "",
+        "level": "core",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      },
+      "depth": {
+        "label": "电源限长",
+        "type": "number",
+        "unit": "mm",
+        "level": "conditional",
+        "condition": "标准风冷布局",
+        "filter": true,
+        "source": "教学手册"
+      }
+    }
+  }
+}

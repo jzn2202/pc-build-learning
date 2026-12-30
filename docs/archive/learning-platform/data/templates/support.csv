@@ -1,0 +1,5 @@
+﻿board,product,revision,product_revision,slot,condition,supported,minimum,page,source
+m5,c4,R1,R1,CPU,标准风冷布局,true,V2,第 1 页,manual
+m5,c8,R1,R1,CPU,标准风冷布局,true,V2,第 1 页,manual
+m4,c4,R1,R1,CPU,标准风冷布局,true,V2,第 1 页,manual
+m4,c8,R1,R1,CPU,标准风冷布局,true,V2,第 1 页,manual

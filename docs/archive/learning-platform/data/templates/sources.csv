@@ -1,0 +1,4 @@
+﻿id,url,location,upstream,revision,method,checked,usage,changes
+manual,demo://lab/manual,表 1 · 规格与兼容性,lab-manual,1,虚构题面,2026-12-19,仅供离线教学,初版
+prices,demo://lab/prices,表 2 · 零售与套装价格,lab-prices,1,虚构题面,2026-12-19,仅供离线教学,初版
+test,demo://lab/test,表 3 · 模拟渲染得分,lab-test,1,虚构题面,2026-12-19,仅供离线教学,初版
