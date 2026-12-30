@@ -8,7 +8,6 @@ from fastapi import HTTPException
 
 from .catalog import canonical
 from .lab import Selection, evaluate
-from .curriculum import assess
 
 
 def changes(old, new):
@@ -40,16 +39,14 @@ def changes(old, new):
     )
 
 
-def store_snapshot(db, name, selection, course, cat, report, passed, parent=None, diff=None, decisions=None):
+def store_snapshot(db, name, selection, cat, report, parent=None, diff=None, decisions=None):
     ids = [v for v in selection.parts.values() if v]
     if selection.layout.second:
         ids.append(selection.layout.second)
     snapshot = dict(
-        selection=selection.model_dump(exclude={"name", "course", "decision_refs"}),
+        selection=selection.model_dump(exclude={"name", "decision_refs"}),
         decisions=decisions or {},
         report=report,
-        course=course,
-        passed=passed,
         parent=parent,
         changes=diff,
         products=[cat.items[i].model_dump(mode="json") for i in ids],
@@ -59,19 +56,28 @@ def store_snapshot(db, name, selection, course, cat, report, passed, parent=None
     db.execute(
         "INSERT INTO lab_builds(id,name,snapshot) VALUES(?,?,?)", (key, name.strip(), canonical(snapshot))
     )
-    return dict(id=key, course=course, passed=passed)
+    return dict(id=key)
+
+
+def snapshot_view(row):
+    """Leave the database unchanged and omit obsolete grading metadata."""
+    snapshot = json.loads(row["snapshot"])
+    snapshot.pop("course", None)
+    snapshot.pop("passed", None)
+    snapshot["report"].pop("passed", None)
+    for check in snapshot["report"]["checks"]:
+        check.pop("lesson", None)
+    return dict(id=row["id"], name=row["name"], created=row["created"], **snapshot)
 
 
 def saved(db, key):
     row = db.execute("SELECT * FROM lab_builds WHERE id=?", (key,)).fetchone()
     if not row:
         raise HTTPException(404, "未找到该版本，请刷新方案列表。")
-    return dict(id=key, name=row["name"], created=row["created"], **json.loads(row["snapshot"]))
+    return snapshot_view(row)
 
 
 def reassess(cat, entry):
     selection = Selection(**{**entry["selection"], "version": cat.pack.version})
     report = evaluate(cat, selection)
-    if entry.get("course"):
-        report["passed"] = assess(entry["course"], selection, report, cat)
     return selection, report, changes(entry["report"], report)

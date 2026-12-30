@@ -1,7 +1,6 @@
-"""Teaching exercises, import previews and local recovery endpoints."""
+"""Configuration checks, import previews and local recovery endpoints."""
 
 from collections import OrderedDict
-import json
 import secrets
 import sqlite3
 import time
@@ -10,9 +9,9 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field, ValidationError
 
-from .curriculum import assess, audit
+from .audit import audit
 from .decisions import freeze
-from .reports import store_snapshot, saved, reassess, changes
+from .reports import store_snapshot, snapshot_view, saved, reassess, changes
 from .catalog import Catalog, FIELDS, TABLES, Positive, canonical, current
 from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, gpu_groups
 from .store import database
@@ -30,16 +29,12 @@ class Confirmation(BaseModel):
     sha256: str
 
 
-class Exercise(Selection):
-    course: str | None = None
-
-
 class Preview(BaseModel):
     original: Selection
     proposed: Selection
 
 
-class SaveLab(Exercise):
+class SaveLab(Selection):
     name: str = Field(min_length=1, max_length=80)
     decision_refs: dict[str, Positive] = Field(default_factory=dict, max_length=8)
 
@@ -123,7 +118,7 @@ def register(app, api, recovery):
         with database(path) as db:
             cat = current(db)
             saved = [
-                dict(id=r["id"], name=r["name"], created=r["created"], **json.loads(r["snapshot"]))
+                snapshot_view(r)
                 for r in db.execute("SELECT * FROM lab_builds ORDER BY rowid DESC")
             ]
         return dict(
@@ -140,15 +135,13 @@ def register(app, api, recovery):
     def inspect(db, selection):
         cat = current(db)
         if selection.version != cat.pack.version:
-            raise HTTPException(409, "教学数据已更新，请刷新后重新选配。")
+            raise HTTPException(409, "示例数据已更新，请刷新后重新选配。")
         return cat, evaluate(cat, selection)
 
     @api.post("/lab/check")
-    def evaluate_lab(selection: Exercise):
+    def evaluate_lab(selection: Selection):
         with database(path) as db:
             cat, report = inspect(db, selection)
-        if selection.course:
-            report["passed"] = assess(selection.course, selection, report, cat)
         return report
 
     @api.post("/lab/search")
@@ -163,8 +156,7 @@ def register(app, api, recovery):
             raise ValueError("请填写方案名")
         with database(path, write=True) as db:
             cat, report = inspect(db, obj)
-            passed = assess(obj.course, obj, report, cat) if obj.course else False
-            return store_snapshot(db, obj.name, obj, obj.course, cat, report, passed, decisions=freeze(db, obj))
+            return store_snapshot(db, obj.name, obj, cat, report, decisions=freeze(db, obj))
 
     @api.post("/lab/preview")
     def preview_parts(obj: Preview):
@@ -194,7 +186,7 @@ def register(app, api, recovery):
         with database(path) as db:
             entry = saved(db, key)
         return Response(
-            canonical(dict(site="装机配置学习", teaching=True, **entry)),
+            canonical(dict(site="装机配置助手", simulated=True, **entry)),
             media_type="application/json",
             headers={"Content-Disposition": f'attachment; filename="build-{entry["id"]}.json"'},
         )
@@ -226,15 +218,12 @@ def register(app, api, recovery):
             if cat.digest != obj.base or entry["report"]["digest"] != obj.sha256:
                 raise HTTPException(409, "资料变化，请重新预览。")
             selection, report, diff = reassess(cat, entry)
-            # Rechecking is not a new course submission.
             return store_snapshot(
                 db,
                 entry["name"][:66] + " · 复评",
                 selection,
-                entry.get("course"),
                 cat,
                 report,
-                False,
                 entry["id"],
                 diff,
                 decisions=entry.get("decisions"),
@@ -261,7 +250,7 @@ def register(app, api, recovery):
         body = bytearray()
         async for chunk in request.stream():
             if len(body) + len(chunk) > MAX_BYTES:
-                raise HTTPException(413, "教学包不能超过 2 MB")
+                raise HTTPException(413, "示例包不能超过 2 MB")
             body.extend(chunk)
         candidate = Catalog(body.decode("utf-8-sig"))
         with database(path) as db:
@@ -269,7 +258,7 @@ def register(app, api, recovery):
         if candidate.digest == old.digest:
             return dict(duplicate=True)
         if candidate.pack.version <= old.pack.version:
-            raise HTTPException(409, "版本冲突，请先导出当前教学包，再提高版本号。")
+            raise HTTPException(409, "版本冲突，请先导出当前示例包，再提高版本号。")
         changes = diff(old.pack, candidate.pack)
         if candidate.pack.as_of != old.pack.as_of:
             changes.insert(0, f"核价日 · {old.pack.as_of} → {candidate.pack.as_of}")
@@ -296,11 +285,11 @@ def register(app, api, recovery):
         _, candidate = consume("import", obj)
         with database(path) as db:
             if current(db).digest != obj.base:
-                raise HTTPException(409, "教学包已变更，请重新预览。")
+                raise HTTPException(409, "示例包已变更，请重新预览。")
         backup = recovery.create("import")
         with database(path, write=True) as db:
             if current(db).digest != obj.base:
-                raise HTTPException(409, "教学包已变更，请重新预览。")
+                raise HTTPException(409, "示例包已变更，请重新预览。")
             db.execute(
                 "INSERT INTO lab_imports(version,digest,package) VALUES (?,?,?)",
                 (candidate.pack.version, candidate.digest, candidate.text),

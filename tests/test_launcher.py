@@ -20,9 +20,9 @@ class LauncherTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="pc build ") as folder, socket.socket() as occupied:
             work = Path(folder)
             copy = work / "中文副本 pc-build-learning"
-            for name in ("backend", "courses", "frontend", "data"):
+            for name in ("backend", "frontend", "data"):
                 shutil.copytree(ROOT / name, copy / name, ignore=shutil.ignore_patterns("__pycache__"))
-            for bat in ROOT.glob("*学习网站.bat"):
+            for bat in ROOT.glob("*装机助手.bat"):
                 shutil.copy2(bat, copy / bat.name)
             scripts = copy / ".venv" / "Scripts"
             scripts.mkdir(parents=True)
@@ -35,7 +35,7 @@ class LauncherTests(unittest.TestCase):
             state = copy / "test data" / "instance.json"
 
             def run(action):
-                subprocess.run([os.environ["COMSPEC"], "/d", "/c", action+"学习网站.bat"],
+                subprocess.run([os.environ["COMSPEC"], "/d", "/c", action+"装机助手.bat"],
                                cwd=work, env=dict(env, PATH=str(copy)+os.pathsep+env["PATH"]),
                                check=True, timeout=35, creationflags=subprocess.CREATE_NO_WINDOW)
 

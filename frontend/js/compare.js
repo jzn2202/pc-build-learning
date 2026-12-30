@@ -1,4 +1,13 @@
-import { $, api, esc, heading, link, when, empty } from './shared.js'
+import {
+  reportText,
+  $,
+  api,
+  esc,
+  heading,
+  link,
+  when,
+  empty,
+} from './shared.js'
 import { comparison } from './layout.js'
 import { decisionHistory } from './decisions.js'
 import { peak } from './foundations.js'
@@ -30,12 +39,12 @@ function side(entry) {
     (c) => !['not_applicable', 'pass'].includes(c.status),
   )
   return `<section class="panel box"><h2>${esc(entry.name)}</h2>
- <small>${when(entry.created)} · 教学包 v${selection.version} · 核价日 ${esc(report.date)}</small>
+ <small>${when(entry.created)} · 示例包 v${selection.version} · 核价日 ${esc(report.date)}</small>
  <div class="cost">${total(entry)}</div>
  <p>预算 ${yuan(selection.budget)} · 外设 ${yuan(selection.layout?.peripherals || 0)} · 运费与服务费 ${yuan(selection.layout?.shipping || 0)}</p>
  <p>${esc(goal(entry))}</p>
  <details><summary>冲突与待查 · ${issues.length} 项</summary>
- ${issues.map((c) => `<p><b>${esc(c.title)}</b>　${esc(c.reason)}</p>`).join('') || '<p>已检查项未发现冲突。</p>'}</details>
+ ${issues.map((c) => `<p><b>${reportText(c.title)}</b>　${reportText(c.reason)}</p>`).join('') || '<p>已检查项未发现冲突。</p>'}</details>
  ${decisionHistory(entry) || '<small>未附选件记录</small>'}</section>`
 }
 function parts(a, b, fields) {
@@ -65,7 +74,7 @@ export function compareBuilds() {
   return (
     heading(
       '方案对比',
-      '按保存时的教学报价和诊断比较。费用变化按对照方案减去原方案计算。',
+      '按保存时的示例报价和诊断比较。费用变化按对照方案减去原方案计算。',
       link('lab', '返回整机选配'),
     ) + '<div class="stack" id="compareBuilds">读取历史方案…</div>'
   )

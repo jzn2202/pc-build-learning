@@ -1,4 +1,4 @@
-import { $, api, esc, icon, popup, toast } from './shared.js'
+import { reportText, $, api, esc, icon, popup, toast } from './shared.js'
 
 const groups = [
   [
@@ -59,7 +59,7 @@ const groups = [
           general: '仅安装与费用',
           office: '日常办公',
           gaming: '游戏帧率',
-          render: '渲染练习',
+          render: '渲染负载',
           vm: '虚拟机',
           inference: '本地推理',
         },
@@ -69,7 +69,7 @@ const groups = [
         'software',
         '软件支持资料',
         {
-          verified: '题设已确认',
+          verified: '预设已确认',
           disputed: '同版本资料冲突',
           unknown: '缺少支持表',
         },
@@ -96,7 +96,7 @@ const groups = [
         {
           separate: '单独购买',
           unknown: '是否随附待核实',
-          confirmed: '题面已确认随附',
+          confirmed: '预设已确认随附',
         },
       ],
       ['peripherals', '外设（元）', 0, 999999],
@@ -200,7 +200,7 @@ export function comparison(diff, historical = false) {
   const { checks, delta, bundles } = diff
   return `<section class="impact"><h3>变化对照</h3><p>${delta === null ? '存在缺价项，不计算差额' : delta === 0 ? '总额不变' : (delta > 0 ? '增加 ' : '减少 ') + money(Math.abs(delta))}</p>
  ${bundles.length ? (historical ? '<p>两次核价采用的套餐不同。</p>' : '<p>原套餐失效，已重新计价。</p>') : ''}
- ${checks.map((c) => `<details><summary>${esc(c.title)} · ${c.before === c.after ? '条件变化' : (status[c.before] || '未检查') + ' → ' + (status[c.after] || '未检查')}</summary><p>原来　${esc(c.previous || '未检查')}</p><p>现在　${esc(c.reason || '未检查')}</p></details>`).join('') || '<small>检查项没有变化。</small>'}</section>`
+ ${checks.map((c) => `<details><summary>${reportText(c.title)} · ${c.before === c.after ? '条件变化' : (status[c.before] || '未检查') + ' → ' + (status[c.after] || '未检查')}</summary><p>原来　${reportText(c.previous || '未检查')}</p><p>现在　${reportText(c.reason || '未检查')}</p></details>`).join('') || '<small>检查项没有变化。</small>'}</section>`
 }
 
 export function previewChange(draft, fields, items, summary, draw, gpuGroups) {
@@ -285,7 +285,7 @@ export function historyActions(entry, summary, refresh) {
       if (!action.isConnected) return
       popup(
         '按当前资料复评',
-        `<p>教学包 v${entry.selection.version} → v${ticket.version}。原案保持不变。</p>
+        `<p>示例包 v${entry.selection.version} → v${ticket.version}。原案保持不变。</p>
    ${comparison(ticket.changes)}<button id="commitReview" class="btn primary full">另存复评版本</button>${summary(ticket.report)}`,
       )
       $('#commitReview').onclick = async (e) => {

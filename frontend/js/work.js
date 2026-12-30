@@ -1,5 +1,6 @@
 import { benchTabs } from './lab.js'
 import {
+  reportText,
   $,
   api,
   write,
@@ -29,17 +30,16 @@ function analysis(report, draft) {
   const cost = report.price
   return `<div class="panel box"><h2>本次升级费用</h2>
   <div class="cost">${cost ? '¥ ' + cost.toLocaleString() : '待选件'}</div>
-  <small>${cost ? (draft.budget >= cost ? '剩余预算' : '超出预算') + ' ¥ ' + Math.abs(draft.budget - cost) : '尚未选择 CPU'} · 教学价格</small></div>
-  <div class="panel box"><h2>兼容性检查</h2>${report.checks.map((x, i) => `<div class="verdict ${x.status}"><b>${i ? 'BIOS 版本' : 'CPU 插槽'}<span>${statuses[x.status]}</span></b><p>${x.reason}</p></div>`).join('')}
-  <small>依据 · 教学手册 M R1 支持表。仅检查 D01 的插槽和固件两项，其余整机条件未检查。</small>
-  ${link('lesson/3', '回到课程 · 查支持表' + icon('arrow-right', 16), 'more chapter')}
-  ${report.passed ? link('quiz', '开始章节测验', 'btn primary full') : ''}</div>`
+  <small>${cost ? (draft.budget >= cost ? '剩余预算' : '超出预算') + ' ¥ ' + Math.abs(draft.budget - cost) : '尚未选择 CPU'} · 示例价格</small></div>
+  <div class="panel box"><h2>兼容性检查</h2>${report.checks.map((x, i) => `<div class="verdict ${x.status}"><b>${i ? 'BIOS 版本' : 'CPU 插槽'}<span>${statuses[x.status]}</span></b><p>${reportText(x.reason)}</p></div>`).join('')}
+  <small>依据 · 示例手册 M R1 支持表。仅检查 D01 的插槽和固件两项，其余整机条件未检查。</small>
+  ${link('builds', '我的方案' + icon('arrow-right', 16), 'more action-link')}</div>`
 }
 function items(report) {
   return hardware
     .map(
-      ([name], i) =>
-        `<div class="row">${art(i)}<b class="partname">${name}</b><span class="grow">${esc(report.items[i])}</span><small>${i ? '复用' : report.price ? '¥ ' + report.price : '待选'}</small></div>`,
+      (name, i) =>
+        `<div class="row">${art(i)}<b class="partname">${name}</b><span class="grow">${reportText(report.items[i])}</span><small>${i ? '复用' : report.price ? '¥ ' + report.price : '待选'}</small></div>`,
     )
     .join('')
 }
@@ -48,14 +48,14 @@ export function bench() {
   return (
     benchTabs() +
     heading(
-      '旧机升级练习',
-      '虚构教学配置，价格不代表市场行情',
+      '旧机升级',
+      '虚构示例配置，价格不代表市场行情',
       `<button id="snapshot" class="btn primary">${icon('save', 16)}保存方案</button>`,
     ) +
     `<div class="split workspace"><div class="stack">
     <section class="panel box"><div class="section"><h2>为旧主板选择处理器</h2><small id="sync">${state.records.draft ? '草稿已保存' : '自动保存'}</small></div>
     <div class="fields"><label>需求档案<input id="goal" maxlength="160" value="${esc(d.goal)}"></label><label>升级预算（元）<input id="budget" required type="number" min="0" max="9999999" value="${d.budget}"></label></div>
-    <p>保留主板 M R1（S1 插槽）。先试选 A，再换成 B，观察兼容性检查结果。</p>
+    <p>保留主板 M R1（S1 插槽）。选择处理器后自动检查插槽和 BIOS。</p>
     <div class="choices">${Object.entries(state.cpus)
       .map(
         ([key, c]) =>
@@ -65,7 +65,7 @@ export function bench() {
     <div class="fields"><label>当前 BIOS<select id="bios">${['', 'V1', 'V2', 'V3'].map((v) => `<option value="${v}" ${d.bios === v ? 'selected' : ''}>${v || '尚未核实'}</option>`).join('')}</select></label><button id="manual" class="btn">${icon('file-text', 17)}查看旧机记录</button></div>
     <label>选件理由<textarea id="reason" rows="2" maxlength="1500" placeholder="记下选择依据和待核实的疑问…">${esc(d.reason)}</textarea></label></section>
     <section class="panel box"><h2>整机清单</h2><div id="items">${items(state.report)}</div></section>
-    <section class="panel box"><h2>选件复盘</h2><div id="steps">${history()}</div></section>
+    <section class="panel box"><h2>变更记录</h2><div id="steps">${history()}</div></section>
     </div><div class="side" id="report" aria-live="polite">${analysis(state.report, d)}</div></div>`
   )
 }
@@ -138,15 +138,15 @@ export function bindBench() {
   }
   $('#manual').onclick = () =>
     popup(
-      '旧机记录 · 教学样本',
-      `<p>主板型号 M，修订版 R1，插槽 S1。</p><div class="diagram">首次开机记录　<b>BIOS V3</b></div><p>教学固件顺序为 V1 → V2 → V3。请在工作台填写查到的版本，对照支持表复查。</p><button class="btn primary" data-close>返回填写</button>`,
+      '旧机记录 · 示例',
+      `<p>主板型号 M，修订版 R1，插槽 S1。</p><div class="diagram">首次开机记录　<b>BIOS V3</b></div><p>示例固件顺序为 V1 → V2 → V3。请在工作台填写查到的版本，对照支持表复查。</p><button class="btn primary" data-close>返回填写</button>`,
     )
   $('#snapshot').onclick = () => {
     if (!d.cpu) return toast('请先选择处理器。')
     if (!$('#budget').checkValidity() || !$('#budget').value)
       return toast('请填写有效预算。')
     popup(
-      '保存教学方案',
+      '保存示例方案',
       `<label>方案名称<input id="buildname" value="旧机升级 · 方案 ${builds().length + 1}" maxlength="80"></label><p>保留当前选件和诊断结果。未解决的冲突也会一起保存。</p><button class="btn primary" id="commit">确认保存</button>`,
     )
     const key = crypto.randomUUID()
@@ -169,7 +169,7 @@ export function bindBench() {
           created: new Date().toISOString().slice(0, 19),
         })
         $('#modal').close()
-        toast('已保存，可在「我的学习」查看。')
+        toast('已保存，可在「我的方案」查看。')
       } catch (e) {
         $('#modal').close()
         toast(e.message, true)
@@ -190,8 +190,8 @@ export function snapshot(i) {
   return (
     heading(
       esc(b.name),
-      '教学方案 · ' + when(b.created),
-      link('mine', '返回我的学习'),
+      '示例方案 · ' + when(b.created),
+      link('builds', '返回我的方案'),
     ) +
     `<div class="split"><div class="panel box"><h2>${esc(b.draft.goal)}</h2><p>预算 ¥ ${b.draft.budget} · BIOS ${b.draft.bios || '待核实'}</p><p>${esc(b.draft.reason) || '未填写选件理由'}</p>${items(b.report)}</div><div class="side">${analysis(b.report, b.draft)}</div></div>`
   )
@@ -247,14 +247,14 @@ const models = [
 export function calc(i) {
   if (i === undefined)
     return (
-      heading('实用工具', '使用自己的数据替换教学输入，结果实时更新。') +
+      heading('实用工具', '使用自己的数据替换示例输入，结果实时更新。') +
       `<div class="panel box">${tools.map(([n, ic], j) => row('tool/' + j, n, ic)).join('')}</div>`
     )
   const [names, def] = models[i]
   return (
     heading(
       tools[i][0],
-      '下列初始值仅为教学输入。',
+      '下列初始值仅为示例输入。',
       link('tools', '全部工具'),
     ) +
     `<section class="panel box article"><div class="fields calc">${names.map((n, j) => `<label>${n}<input type="number" required min="0" max="${i === 1 && j === 2 ? 100 : 1000000}" step="${i === 0 && j === 2 ? 1 : 'any'}" value="${def[j]}"></label>`).join('')}</div><div class="diagram" id="output" aria-live="polite"></div></section>`

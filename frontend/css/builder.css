@@ -1,0 +1,167 @@
+.needs-grid,
+.needs-fields,
+.needs-totals,
+.parts-path {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.needs-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.needs-fields {
+  gap: 6px 16px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.needs-totals {
+  margin: 16px 0;
+  padding: 14px 16px;
+  background: var(--soft);
+  border-radius: 12px;
+  color: var(--blue);
+  font-size: 14px;
+}
+.needs-totals strong {
+  display: block;
+  font-size: clamp(18px, 2vw, 26px);
+}
+.needs-summary small {
+  display: block;
+}
+#planLab {
+  margin-top: 16px;
+}
+.parts-path {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+}
+.parts-path a {
+  text-align: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 0;
+  font-size: 14px;
+}
+.parts-path .part {
+  display: block;
+  width: min(74%, 72px);
+  margin: 0 auto 4px;
+}
+.parts-path a[aria-current],
+.parts-path a:hover {
+  color: var(--blue);
+  background: var(--soft);
+  border-color: var(--blue);
+}
+#decisions,
+.choice-history {
+  overflow-wrap: anywhere;
+}
+#decisions .parts-path {
+  margin-bottom: 12px;
+}
+#decisions .parts-path small,
+.choice-grid small,
+.choice-grid strong {
+  display: block;
+}
+#decisions .part {
+  width: 48px;
+}
+#decisions .parts-path a[aria-current] small,
+.choice-grid strong {
+  color: var(--blue);
+}
+.choice-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 218px), 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.choice-grid label {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  cursor: pointer;
+}
+.choice-grid label:has(:checked) {
+  border-color: var(--blue);
+  background: var(--soft);
+}
+.choice-grid input {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  margin: 0 8px 3px 0;
+  accent-color: var(--blue);
+}
+.choice-grid small {
+  font-weight: 400;
+  margin: 6px 0;
+}
+#choiceForm textarea {
+  resize: vertical;
+  margin-bottom: 16px;
+}
+#choiceReport .cost {
+  font-size: 21px;
+}
+.choice-history {
+  padding: 14px 0;
+}
+.choice-history summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+.choice-history p {
+  white-space: pre-wrap;
+}
+.plan-back {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1100px) {
+  .needs-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parts-path {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .needs-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .parts-path {
+    gap: 6px;
+  }
+  .parts-path a {
+    font-size: 13px;
+  }
+}
+
+.outcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 12px;
+}
+#catalog .parts-path {
+  margin: 0 0 20px;
+}
+#catalog .row span {
+  text-align: right;
+}
+#catalog .box {
+  overflow-wrap: anywhere;
+}
+#catalog .grow {
+  min-width: 0;
+}

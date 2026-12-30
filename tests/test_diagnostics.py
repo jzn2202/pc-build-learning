@@ -26,7 +26,8 @@ class Diagnostics(TestCase):
         r = evaluate(self.cat, self.selection(parts, **layout))
         for c in r["checks"]:
             self.assertTrue(c["reason"])
-            self.assertTrue(c["lesson"])
+            self.assertTrue(c["rule"] and c["reason"])
+            self.assertNotIn("lesson", c)
         return {c["rule"]: c for c in r["checks"]}
 
     def test_t01_bios(self):

@@ -100,9 +100,9 @@ class LocalTests(TestCase):
         self.assertEqual(response.status_code, code, response.text[:400])
         return response.json()
 
-    def note(self, text, revision, code=200):
-        response = self.client.put("/api/v1/notes/cpu", headers=self.headers,
-                                   json=dict(text=text,base_revision=revision))
+    def draft(self, text, revision, code=200):
+        response = self.client.put("/api/v1/drafts/cpu", headers=self.headers,
+                                   json=dict(draft=dict(reason=text),base_revision=revision))
         self.assertEqual(response.status_code,code)
 
     def test_foundations_plan(self):
@@ -137,7 +137,7 @@ class LocalTests(TestCase):
 
     def test_saved_comparison(self):
         def save(**parts):
-            return self.post("lab/save", dict(name="教学方案", version=1, budget=6000,
+            return self.post("lab/save", dict(name="示例方案", version=1, budget=6000,
                                               parts={**BASE, **parts}))["id"]
 
         a, b, c = save(), save(disk="s2"), save(gpu="sample")
@@ -152,7 +152,7 @@ class LocalTests(TestCase):
     def test_decision_lifecycle(self):
         plan = dict(budget=8000, peripherals=0, monitor="1080p60", game="", machines=2, timing="together")
         choice = dict(plan_revision=1, version=1, item="d5", reason="峰值 30 GB，留 2 GB 余量",
-                      evidence="教学规格表", alternative="16 GB 不足", pending="实测待查")
+                      evidence="示例规格表", alternative="16 GB 不足", pending="实测待查")
 
         def put(key="ram", revision=0, **changes):
             return self.client.put("/api/v1/decisions/" + key, headers=self.headers,
@@ -190,36 +190,35 @@ class LocalTests(TestCase):
         preview = self.post("restores/preview", backup)
         self.assertEqual(preview["after"]["decisions"], 2)
         self.post("restores/apply", preview)
-        library = self.get("state")["library"]
-        self.assertEqual(library["ram"]["records"]["decision"]["value"]["reason"], choice["reason"])
-        self.assertIsNone(library["gpu"]["records"]["decision"]["value"]["item"])
-        self.assertFalse(library["ram"]["passed"])
+        decisions = self.get("state")["decisions"]
+        self.assertEqual(decisions["ram"]["value"]["reason"], choice["reason"])
+        self.assertIsNone(decisions["gpu"]["value"]["item"])
 
     def test_restore(self):
-        self.note("原文", 0)
+        self.draft("原文", 0)
         self.post("lab/save", dict(version=1, name="第一套", parts=BASE, budget=6000))
         original = self.post("backups")
         preview = self.post("restores/preview", original)
-        self.note("改后", 1)
+        self.draft("改后", 1)
         self.post("restores/apply", preview, 422)
         ticket = self.post("restores/preview", original)
         self.post("restores/apply", ticket)
-        self.note("旧页写回", 1, 409)
-        self.assertEqual(self.get("state")["records"]["note"]["value"],"原文")
+        self.draft("旧页写回", 1, 409)
+        self.assertEqual(self.get("state")["records"]["draft"]["value"]["reason"],"原文")
         self.assertEqual(self.get("lab")["saved"][0]["name"], "第一套")
         self.assertEqual(len(self.get("backups")),2)
         self.client = TestClient(create_app(self.folder), base_url="http://127.0.0.1:8765")
-        self.assertEqual(self.get("state")["records"]["note"]["value"],"原文")
+        self.assertEqual(self.get("state")["records"]["draft"]["value"]["reason"],"原文")
 
     def test_damage(self):
-        self.note("保留", 0)
+        self.draft("保留", 0)
         original = self.post("backups")
         ticket = self.post("restores/preview", original)
         target = self.folder / "backups" / original["id"] / "snapshot.sqlite3"
         target.write_bytes(b"broken")
         self.post("restores/apply", ticket, 422)
         self.post("restores/preview", original, 422)
-        self.assertEqual(self.get("state")["records"]["note"]["value"],"保留")
+        self.assertEqual(self.get("state")["records"]["draft"]["value"]["reason"],"保留")
         self.post("restores/preview", {"id":"../test"}, 422)
         with mock.patch("backend.recovery.shutil.disk_usage") as usage:
             usage.return_value.free = 0
@@ -227,15 +226,15 @@ class LocalTests(TestCase):
 
     def test_rollback(self):
         original = self.post("backups")
-        self.note("不能丢失", 0)
+        self.draft("不能丢失", 0)
         ticket = self.post("restores/preview", original)
         with mock.patch("backend.recovery.check", side_effect=[None,None,ValueError("模拟切换后验证失败")]):
             self.post("restores/apply", ticket, 422)
-        self.assertEqual(self.get("state")["records"]["note"]["value"],"不能丢失")
-        self.note("仍可更新",1)
+        self.assertEqual(self.get("state")["records"]["draft"]["value"]["reason"],"不能丢失")
+        self.draft("仍可更新",1)
 
     def test_upgrade(self):
-        self.note("旧版",0)
+        self.draft("旧版",0)
         with database(self.path, write=True) as db:
             db.execute("DROP TABLE lab_imports")
             db.execute("DROP TABLE lab_builds")
@@ -244,9 +243,9 @@ class LocalTests(TestCase):
         backup, = self.get("backups")
         self.assertEqual(backup["schema"],2)
         self.assertEqual(backup["reason"],"upgrade")
-        self.note("新版",1)
+        self.draft("新版",1)
         self.post("restores/apply", self.post("restores/preview",backup))
-        self.assertEqual(self.get("state")["records"]["note"]["value"],"旧版")
+        self.assertEqual(self.get("state")["records"]["draft"]["value"]["reason"],"旧版")
 
     def test_import_preview_commit_and_revert(self):
         data = self.get("lab/package")
@@ -259,7 +258,7 @@ class LocalTests(TestCase):
         blocked = self.post("imports/preview", seal(data))
         self.assertTrue(blocked["blocked"])
         self.assertEqual([x["name"] for x in blocked["scenarios"] if not x["ok"]],
-                         ["独显装机", "显卡 GPU · 实践", "电源 PSU · 实践"])
+                         ["独显装机", "显卡 · 替换", "电源 · 替换"])
         card["value"] = 290
         card["raw"] = "290"
         ticket = self.post("imports/preview", seal(data))

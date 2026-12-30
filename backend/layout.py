@@ -41,23 +41,7 @@ class Layout(BaseModel):
         return self
 
 
-MANUAL = "教学手册 R1"
-ANCHORS = dict(
-    D01="board/1",
-    D02="cooler/1",
-    D03="gpu/0",
-    D04="ram/1",
-    D05="disk/2",
-    D06="board/2",
-    D07="case/1",
-    D08="cooler/2",
-    D09="psu/2",
-    D10="case/2",
-    D11="board/3",
-    D12="gpu/2",
-    D13="ram/0",
-    D14="case/3",
-)
+MANUAL = "示例手册 R1"
 
 
 def exercises(cat, selection, record, compare):
@@ -78,7 +62,7 @@ def exercises(cat, selection, record, compare):
         check("D02.included", "随附散热器", None, "请核实处理器包装清单，散热器未确认随附前仍按单买核价。")
     elif layout.included == "confirmed":
         check(
-            "D02.included", "随附散热器", True, "题面确认当前处理器随附已选散热器，单独检查扣具和安装高度。"
+            "D02.included", "随附散热器", True, "预设确认当前处理器随附已选散热器，单独检查扣具和安装高度。"
         )
     display = layout.monitor
     if display == "unknown":
@@ -88,14 +72,14 @@ def exercises(cat, selection, record, compare):
             "D03.link",
             "显示链路",
             display == "1080p60",
-            f"目标 {display}，题面单屏 HDMI 线材只支持 1080p60。更高目标需要更换并复查链路。",
+            f"目标 {display}，预设单屏 HDMI 线材只支持 1080p60。更高目标需要更换并复查链路。",
         )
 
     compare(
         "D04.form",
         "内存模组",
         "ram.form",
-        lambda f: (f == "UDIMM", f"当前 {f}，题设台式槽为 UDIMM"),
+        lambda f: (f == "UDIMM", f"当前 {f}，预设台式槽为 UDIMM"),
         "查主板内存章节。",
     )
     if layout.target_speed:
@@ -126,7 +110,7 @@ def exercises(cat, selection, record, compare):
                 "D05." + slot,
                 "M.2 " + slot + " 槽",
                 bus == "M.2" and protocol == "NVMe" and length == 80,
-                f"{item.model} · {bus} {protocol} {length:g} mm，题面固定位置支持 80 mm M.2 NVMe。",
+                f"{item.model} · {bus} {protocol} {length:g} mm，预设固定位置支持 80 mm M.2 NVMe。",
             )
     if layout.second:
         if not board_known or layout.sharing == "unknown":
@@ -150,14 +134,14 @@ def exercises(cat, selection, record, compare):
             "D06.physical",
             "显卡占槽",
             "gpu.slots gpu.height",
-            lambda n, h: (n <= 4 and h <= 80, f"显卡占 {n} 槽、厚 {h:g} mm，题设上限 4 槽、80 mm"),
+            lambda n, h: (n <= 4 and h <= 80, f"显卡占 {n} 槽、厚 {h:g} mm，预设上限 4 槽、80 mm"),
             "换较薄的板卡，复查相邻插槽。",
         )
         compare(
             "D07.side",
             "侧板与走线",
             "gpu.width",
-            lambda w: (w + 20 <= 155, f"卡宽 {w:g} mm + 题面接头预留 20 mm，可用 155 mm"),
+            lambda w: (w + 20 <= 155, f"卡宽 {w:g} mm + 预设接头预留 20 mm，可用 155 mm"),
             "查侧板方向净空与线材弯折要求。",
         )
     if layout.expansion != "none":
@@ -206,13 +190,13 @@ def exercises(cat, selection, record, compare):
         if not board_known:
             check("D11.header", "前置接针", None, "请查前置 USB-C 接针位置。")
         elif board == "m4":
-            check("D11.header", "前置接针", True, "题面 M4 R1 提供一个 USB-C 接针。")
+            check("D11.header", "前置接针", True, "预设 M4 R1 提供一个 USB-C 接针。")
         else:
             record(
                 "D11.header",
                 "前置接针",
                 "fail" if layout.front == "required" else "warning",
-                "题面 M5 R1 无 USB-C 前置接针，此功能不可用。换板时注意内存代际。",
+                "预设 M5 R1 无 USB-C 前置接针，此功能不可用。换板时注意内存代际。",
                 [MANUAL],
             )
     if not case_known or not board_known:
@@ -230,7 +214,7 @@ def exercises(cat, selection, record, compare):
             "D08.front",
             "前置冷排位",
             "case.radiator",
-            lambda r: (r in ("前置 240", "前置 360"), f"题面附加组件占前置 240 位，机箱标注 {r}"),
+            lambda r: (r in ("前置 240", "前置 360"), f"预设附加组件占前置 240 位，机箱标注 {r}"),
             "请核对安装孔位。",
         )
     application(cat, selection, check, record, value)
@@ -243,7 +227,7 @@ def application(cat, selection, check, record, value):
         record("D12.task", "用途表现", "not_applicable", "仅检查安装与费用，尚未设定应用目标。")
     elif w == "office":
         record(
-            "D12.task", "办公显示目标", "not_applicable", "本题只要求单屏输出，见 D03。未指定应用速度目标。"
+            "D12.task", "办公显示目标", "not_applicable", "当前方案只要求单屏输出，见 D03。未指定应用速度目标。"
         )
     elif w == "gaming":
         check(
@@ -261,11 +245,11 @@ def application(cat, selection, check, record, value):
             or p["ram"] != "d5"
             or layout.ram_sets != 1
         ):
-            check("D12.task", "渲染练习", None, "缺少相同平台的教学对照，不能跨组估分。")
+            check("D12.task", "渲染负载", None, "缺少相同平台的示例对照，不能跨组估分。")
         else:
             check(
                 "D12.task",
-                "渲染练习",
+                "渲染负载",
                 result.value >= 150,
                 f"{group.platform} · {group.software} · {result.value:g} 分，目标 150 分。仅为模拟分数。",
                 group.source,
@@ -305,10 +289,10 @@ def application(cat, selection, check, record, value):
                 "D13.vram",
                 "推理显存",
                 None if vram is None else vram >= needed,
-                f"练习要求独显，权重 4 GB + 每路 2 GB，需 {needed} GB，当前 {vram if vram is not None else '待查'} GB。",
+                f"该负载要求独显，权重 4 GB + 每路 2 GB，需 {needed} GB，当前 {vram if vram is not None else '待查'} GB。",
             )
         env = {
-            "verified": "题设已确认系统、驱动和应用版本支持。",
+            "verified": "预设已确认系统、驱动和应用版本支持。",
             "unknown": "缺少当前版本的支持清单。",
             "disputed": "两份同版本支持资料相互矛盾，请向软件发布方复核。",
         }
@@ -316,7 +300,7 @@ def application(cat, selection, check, record, value):
             "D13.software",
             "软件与虚拟化条件",
             True if layout.software == "verified" else None,
-            env[layout.software] + "仅对本练习环境有效。",
+            env[layout.software] + "仅对当前配置环境有效。",
         )
     if layout.quiet:
         check("D14.noise", "静音目标", None, "缺少同室温、负载及测距下的温度和噪声实测，不能确认静音达标。")

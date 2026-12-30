@@ -39,8 +39,8 @@ CPUS = {"A": {"socket": "S2", "price": 1280}, "B": {"socket": "S1", "price": 158
 SUPPORT = {"B": "V2"}
 FIRMWARE = ["V1", "V2", "V3"]
 REUSED = [
-    "独显 G · 教学版", "主板 M · R1 / S1", "教学套装 · 16 GB × 2",
-    "教学 SSD · 1 TB", "教学电源 · 650 W", "教学塔式风冷", "教学中塔机箱",
+    "独显 G · 示例版", "主板 M · R1 / S1", "示例套装 · 16 GB × 2",
+    "示例 SSD · 1 TB", "示例电源 · 650 W", "示例塔式风冷", "示例中塔机箱",
 ]
 
 
@@ -60,13 +60,13 @@ def diagnose(draft: Draft):
             socket_reason = "处理器 B 和主板 M R1 都使用 S1，插槽匹配。"
             minimum = SUPPORT[draft.cpu]
             if not draft.bios:
-                bios_reason = f"支持表要求至少 {minimum}。请查看练习中的旧机记录，再填写当前 BIOS 版本。"
+                bios_reason = f"支持表要求至少 {minimum}。请查看旧机记录，再填写当前 BIOS 版本。"
             elif FIRMWARE.index(draft.bios) < FIRMWARE.index(minimum):
                 bios_status = "warning"
                 bios_reason = f"当前 {draft.bios} 低于最低版本 {minimum}。更新前不满足要求，请先核实该版本的升级途径。"
             else:
                 bios_status = "pass"
-                bios_reason = f"当前 {draft.bios} 满足最低版本 {minimum}。本练习只验证插槽与固件。"
+                bios_reason = f"当前 {draft.bios} 满足最低版本 {minimum}。当前配置只验证插槽与固件。"
     return {
         "items": [f"处理器 {draft.cpu} · {cpu['socket']}" if cpu else "尚未选择", *REUSED],
         "checks": [

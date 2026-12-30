@@ -10,6 +10,11 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints,
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 FIELDS = json.loads((DATA / "fields.json").read_text("utf8"))
+# Keep the versioned resource intact for existing backup manifests.
+for category in FIELDS.values():
+    for field in category["fields"].values():
+        if field["label"] == "教学负载":
+            field["label"] = "模拟负载"
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
 Id = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,39}$")]
 Positive = Annotated[StrictInt, Field(gt=0, le=100000000)]
@@ -212,9 +217,9 @@ class Catalog:
                     check(len(v) <= 160, label + " 超出文本长度限制")
                 if fact.status == "given" and isinstance(v, (int, float)) and type(v) is not bool:
                     try:
-                        check(float(fact.raw) == v, label + " 题面原值和规范值不一致")
+                        check(float(fact.raw) == v, label + " 预设原值和规范值不一致")
                     except ValueError:
-                        errors.append(label + " 教学数值的原值应为纯数字，单位单列")
+                        errors.append(label + " 示例数值的原值应为纯数字，单位单列")
         seen = set()
         for r in p.support:
             board, cpu = self.items.get(r.board), self.items.get(r.product)
@@ -281,7 +286,7 @@ def read_templates(folder):
 
 if __name__ == "__main__":
     import argparse
-    parser = argparse.ArgumentParser(description="校验并生成教学数据包")
+    parser = argparse.ArgumentParser(description="校验并生成示例数据包")
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     args = parser.parse_args()

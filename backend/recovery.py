@@ -10,12 +10,11 @@ import sqlite3
 from tempfile import TemporaryDirectory
 
 from .store import database, initialize
-from .catalog import DATA, Catalog, current, canonical
+from .catalog import DATA, FIELDS, Catalog, current, canonical
 from .domain import Draft, StudyPlan
 from .decisions import SavedDecision
-from .curriculum import COURSES, CONTENT, TOPICS
 
-APP_VERSION = "0.4.1-dev"
+APP_VERSION = "0.5.0-dev"
 TABLES = ("settings", "records", "events", "lab_imports", "lab_builds")
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,15 +24,33 @@ def digest(path):
         return file_digest(f, "sha256").hexdigest()
 
 
-def resources(legacy=False, *, topics=True):
-    files = [DATA / "fields.json", DATA / "teaching.json",
-             ROOT / "courses" / "cpu.md", ROOT / "courses" / "quiz.json"]
-    if not legacy:
-        files.extend([CONTENT / "index.json", *(CONTENT / f"{key}.md" for key in COURSES if key != "cpu")])
-        if topics:
-            files.append(CONTENT / "topics.json")
-    # A checkout using CRLF has the same course and catalog as an LF checkout.
-    return {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
+# Match old manifests without shipping or rendering the retired content.
+LEGACY_HASHES = {
+    "cpu.md": "f1779826171590adacf8967d230251d44c662d151423bd5630da05d2970a670b",
+    "quiz.json": "c2b686f4032d0a5bc8129b237a9ecd1720db30d3483efdb3352a6c4af702789a",
+    "index.json": "1ab7e7eea47e94acb3ed684618788be9130c651a0b68ebef757bf2d0760721c7",
+    "gpu.md": "678d4d4643fb2c1d4fa25db7d3d07594a2e974c3ea6fb53045e80cc0b3e708fe",
+    "board.md": "39c2edfe30b653106c8da774bd55e2c44db252a9b28f5abdd429abb61714c930",
+    "ram.md": "35938a4b19c1ccc7f90cfafa8f19fbfc0a2cfaa585aa50bd81126e49f1d31089",
+    "disk.md": "8a1942a2c3439c9169ec8e38c452cdc3f5e0ddbef5147905fc828fb4b412953a",
+    "psu.md": "fbfb5b2fda6f8c8b0bd01f488b74c5e19b4f0c8df8325f962881c47304293013",
+    "cooler.md": "7bcd35b3e40cc39a0842eb3d716ec1e16b3ed7ad597d977b3aad22210ed11bc3",
+    "case.md": "74611f6ba8868b2c922b61c1a49636d5e20218c5444d3cf90d9526c715cd5077",
+    "topics.json": "c7a386998d2cce4ef49270cbe2faa61a512bc3796627920df3c21f1149da00ec"
+}
+LEGACY_TOPICS = {"display", "upgrade", "software", "research", "inspection"}
+
+
+def resources(version=APP_VERSION):
+    files = [DATA / "fields.json", DATA / "teaching.json"]
+    result = {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
+    if version == "0.3.0":
+        result.update({k: LEGACY_HASHES[k] for k in ("cpu.md", "quiz.json")})
+    elif version in ("0.3.1", "0.3.2", "0.4.0-dev", "0.4.1-dev"):
+        result.update(LEGACY_HASHES)
+        if version != "0.4.1-dev":
+            del result["topics.json"]
+    return result
 
 
 def space(folder, size):
@@ -56,22 +73,22 @@ def check(db):
         if (kind, course) == ("plan", "foundations"):
             StudyPlan.model_validate_json(raw)
             continue
-        if course not in COURSES:
-            raise ValueError("学习记录的课程不存在")
+        if course not in FIELDS:
+            raise ValueError("记录类别不存在")
         v = json.loads(raw)
         if kind == "decision":
             SavedDecision.model_validate(v).validate_kind(course)
         elif kind == "draft":
             Draft.model_validate(v)
-        elif kind == "progress" and (not isinstance(v, dict) or v.get("section") not in range(len(COURSES[course]["sections"]))):
+        elif kind == "progress" and (not isinstance(v, dict) or v.get("section") not in range(4)):
             raise ValueError("阅读章节引用无效")
         elif kind.startswith("note") and not isinstance(v, str):
             raise ValueError("笔记格式错误")
     for kind, raw in db.execute("SELECT kind,payload FROM events"):
         v = json.loads(raw)
-        if kind == "topic" and v.get("choice") not in range(len(TOPICS.get(v.get("topic"), {}).get("options", []))):
+        if kind == "topic" and (v.get("topic") not in LEGACY_TOPICS or v.get("choice") not in range(3)):
             raise ValueError("专题题目引用无效")
-        if kind == "quiz" and v.get("question") not in range(len(COURSES.get(v.get("course", "cpu"), {}).get("questions", []))):
+        if kind == "quiz" and (v.get("course", "cpu") not in FIELDS or v.get("question") not in range(4)):
             raise ValueError("题目引用无效")
         if kind in ("step", "build"):
             Draft.model_validate(v["draft"])
@@ -81,21 +98,18 @@ def check(db):
         for version, expected, text in db.execute("SELECT version,digest,package FROM lab_imports"):
             cat = Catalog(text)
             if version != cat.pack.version or expected != cat.digest:
-                raise ValueError("历史教学包校验失败")
+                raise ValueError("历史示例包校验失败")
         for row in db.execute("SELECT snapshot FROM lab_builds"):
             saved = json.loads(row[0])
             if set(saved["report"]["models"]) != set(saved["selection"]["parts"]):
-                raise ValueError("教学快照选件缺失")
+                raise ValueError("示例快照选件缺失")
 
 
 def summary(db):
     if schema(db) == 1:
-        return dict(notes=0, attempts=0, builds=0, lab=0, catalog=0)
+        return dict(plans=0, decisions=0, builds=0, lab=0, catalog=0)
     return dict(plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[0],
                 decisions=db.execute("SELECT count(*) FROM records WHERE kind='decision'").fetchone()[0],
-                notes=db.execute("SELECT count(*) FROM records WHERE kind LIKE 'note%'").fetchone()[0],
-                attempts=db.execute("SELECT count(*) FROM events WHERE kind='quiz'").fetchone()[0],
-                topic_attempts=db.execute("SELECT count(*) FROM events WHERE kind='topic'").fetchone()[0],
                 builds=db.execute("SELECT count(*) FROM events WHERE kind='build'").fetchone()[0],
                 lab=db.execute("SELECT count(*) FROM lab_builds").fetchone()[0] if schema(db) >= 3 else 0,
                 catalog=current(db).pack.version if schema(db) >= 3 else 0)
@@ -145,7 +159,7 @@ class Recovery:
                 if (data["id"] == f.parent.name and isinstance(data["created"], str)
                         and data["reason"] in ("manual", "upgrade", "import", "restore")
                         and isinstance(data["counts"], dict)
-                        and all(type(data["counts"].get(k)) is int for k in ("notes","attempts","builds","lab"))):
+                        and all(type(data["counts"].get(k)) is int for k in ("builds", "lab"))):
                     result.append(data)
             except (OSError, ValueError, TypeError, KeyError):
                 continue
@@ -160,10 +174,10 @@ class Recovery:
         meta = json.loads((directory / "manifest.json").read_text("utf8"))
         src = directory / "snapshot.sqlite3"
         legacy = isinstance(meta, dict) and meta.get("app") == "0.3.0"
-        if not isinstance(meta, dict) or meta.get("resources") != resources(legacy, topics=meta.get("app") == APP_VERSION):
-            raise ValueError("备份清单或课程、教学包版本不匹配，请核对原始程序文件。")
+        if not isinstance(meta, dict) or meta.get("resources") != resources(meta.get("app")):
+            raise ValueError("备份清单或示例包版本不匹配，请核对原始程序文件。")
         if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
-                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", "0.4.0-dev", APP_VERSION)):
+                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", "0.4.0-dev", "0.4.1-dev", APP_VERSION)):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:

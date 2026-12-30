@@ -8,7 +8,7 @@ from math import prod
 from pydantic import BaseModel, ConfigDict, Field
 
 from .catalog import FIELDS, Id
-from .layout import Layout, exercises, ANCHORS
+from .layout import Layout, exercises
 
 BASE = dict(cpu="c8", gpu="mini", board="m5", ram="d5", disk="s1", psu="p6", cooler="air", case="large")
 SCENARIOS = {
@@ -20,7 +20,7 @@ SCENARIOS = {
     ),
     "graphics": ("独显装机", "比较套餐价和单买价，核对供电与机箱。", 6000, BASE),
     "fit": (
-        "小机箱挑战",
+        "小机箱装机",
         "保留机箱，解决长度、供电和散热冲突。",
         6000,
         dict(BASE, gpu="max", case="small", psu="p4", cooler="tower"),
@@ -97,7 +97,7 @@ def pricing(catalog, parts, kits, layout):
         if amount:
             fen += amount * 100
             lines.append(
-                dict(id=item, models=[name], fen=amount * 100, day=p.as_of.isoformat(), source="题面输入")
+                dict(id=item, models=[name], fen=amount * 100, day=p.as_of.isoformat(), source="预设输入")
             )
     return dict(
         fen=fen,
@@ -131,7 +131,6 @@ def evaluate(cat, selection):
                 status=status,
                 reason=reason,
                 sources=sorted(set(sources)),
-                lesson=ANCHORS[rule[:3]],
             )
         )
 

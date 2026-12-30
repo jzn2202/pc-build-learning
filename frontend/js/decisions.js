@@ -2,11 +2,11 @@ import {
   $,
   api,
   art,
-  course,
+  kinds,
+  hardware,
   esc,
   heading,
   icon,
-  lessonPath,
   link,
   state,
   write,
@@ -14,59 +14,36 @@ import {
 import { peak } from './foundations.js'
 
 const prompts = {
-  cpu: [
-    '优先给游戏还是虚拟机留计算余量？',
-    '比较核心、线程与核显。说明要用哪种同条件测试验证你的选择。',
-    ['cores', 'threads', 'igpu'],
-    2,
-  ],
+  cpu: ['核对核心、线程、核显与平台兼容性。', ['cores', 'threads', 'igpu']],
   gpu: [
-    '显示器要从哪里获得画面？',
-    '选择核显或具体板卡。说明显示目标、供电和机箱空间中，哪项最先限制了你。',
+    '选择核显或具体板卡。核对显示目标、供电和机箱空间。',
     ['length', 'vram', 'plugs'],
-    0,
   ],
   board: [
-    '这块主板能接住已有的配件吗？',
     '核对处理器插槽、固件版本、内存代际和后续扩展位置。',
     ['socket', 'memory', 'slots'],
-    1,
   ],
   ram: [
-    '峰值出现时，容量还剩多少？',
     '根据需求单计算峰值，再检查每条容量、套装条数、插槽和代际。',
     ['capacity', 'count', 'memory'],
-    0,
   ],
   disk: [
-    '游戏和虚拟机镜像能留出多少空间？',
     '分列系统、游戏和镜像容量，再查下一块盘会占用哪些接口。',
     ['capacity', 'protocol', 'length'],
-    2,
   ],
-  psu: [
-    '功率和接头都够吗？',
-    '对照负载和独显供电头，说明为什么只看额定功率还不够。',
-    ['watts', 'plugs', 'length'],
-    2,
-  ],
+  psu: ['核对额定功率、整机负载和独显供电接口。', ['watts', 'plugs', 'length']],
   cooler: [
-    '风扇抬高后还能关上侧板吗？',
-    '结合扣具、内存高度和机箱限高，说明散热器是否需要调整。',
+    '结合扣具、内存高度和机箱限高，核对安装位置。',
     ['socket', 'height', 'clearance'],
-    2,
   ],
   case: [
-    '哪些部件要争用同一段空间？',
     '核对板型、显卡净空、塔高与硬盘架，记录最紧张的尺寸。',
     ['form', 'limit', 'height'],
-    1,
   ],
 }
-const kinds = Object.keys(prompts)
 const drafts = new Map()
-const record = (k) => course(k).records.decision
-const label = (k) => prompts[k] && course(k).name
+const record = (k) => state.decisions[k]
+const label = (k) => prompts[k] && hardware[kinds.indexOf(k)]
 const current = (k, version) => {
   const d = record(k)?.value
   return d && d.version === version && d.plan_revision === state.plan?.revision
@@ -112,7 +89,7 @@ export function decisionHistory(entry) {
     ? `<details class="choice-history"><summary>选件记录 · ${rows.length} 项</summary>${rows
         .map(
           ([k, d]) =>
-            `<h3>${esc(label(k))}　${esc(d.model)}</h3><small>需求单第 ${d.plan_revision} 版 · 教学包 v${d.version}</small>${fields
+            `<h3>${esc(label(k))}　${esc(d.model)}</h3><small>需求单第 ${d.plan_revision} 版 · 示例包 v${d.version}</small>${fields
               .filter(([key]) => d[key])
               .map(([key, text]) => `<p><b>${text}　</b>${esc(d[key])}</p>`)
               .join('')}`,
@@ -128,14 +105,14 @@ export function decisions() {
       link('foundations', '查看需求单'),
     ) +
     (state.plan
-      ? '<div id="decisions" class="stack">正在读取教学型号…</div>'
-      : `<section class="panel box"><h2>先确定这台电脑要做什么</h2><p>保存整机基础里的需求单后，就可以把八门课的判断汇总到这里。</p>${link('foundations', '填写需求单', 'btn primary')}</section>`)
+      ? '<div id="decisions" class="stack">正在读取示例型号…</div>'
+      : `<section class="panel box"><h2>先确定这台电脑要做什么</h2><p>保存需求单后，可逐项选择配件、核算费用并记录备选型号。</p>${link('foundations', '填写需求单', 'btn primary')}</section>`)
   )
 }
 
 function specs(item, kind, data) {
   if (!item) return '显示信号由处理器核显和主板输出提供。'
-  return prompts[kind][2]
+  return prompts[kind][1]
     .map((key) => {
       const s = item.specs[key]
       const value =
@@ -158,9 +135,9 @@ function overview(kind, data) {
   const p = state.plan.value
   const n = Object.keys(decisionRefs(data.version)).length
   return `<section class="panel box"><div class="section"><h2>已记录 ${n} / 8</h2>${link('lab/plan', '带入整机选配' + icon('arrow-right', 16), 'btn soft')}</div>
- <p>预算 ¥${p.budget.toLocaleString('zh-CN')}，含外设 ¥${p.peripherals} · 内存峰值${peak(p) === null ? '待确认' : peak(p) + ' GB'} · 教学包 v${data.version}</p>
- <div class="parts-path">${kinds.map((k) => `<a href="#decisions/${k}" ${kind === k ? 'aria-current="step"' : ''}>${art(course(k).art)}${esc(data.fields[k].name)}<small>${current(k, data.version) ? '已记录' : record(k) ? '待复核' : '未记录'}</small></a>`).join('')}</div>
- <small>未记录或待复核的配件沿用独显示例。金额按整套方案计算，含套餐和外设。选件记录不计入分课成绩。</small></section>`
+ <p>预算 ¥${p.budget.toLocaleString('zh-CN')}，含外设 ¥${p.peripherals} · 内存峰值${peak(p) === null ? '待确认' : peak(p) + ' GB'} · 示例包 v${data.version}</p>
+ <div class="parts-path">${kinds.map((k) => `<a href="#decisions/${k}" ${kind === k ? 'aria-current="step"' : ''}>${art(kinds.indexOf(k))}${esc(data.fields[k].name)}<small>${current(k, data.version) ? '已记录' : record(k) ? '待复核' : '未记录'}</small></a>`).join('')}</div>
+ <small>未记录或待复核的配件沿用独显示例。金额按整套方案计算，含套餐和外设。</small></section>`
 }
 export async function bindDecisions() {
   const root = $('#decisions')
@@ -171,7 +148,7 @@ export async function bindDecisions() {
     if (!root.isConnected) return
     const plan = state.plan,
       base = planSelection(data, plan.value)
-    const [question, hint, , section] = prompts[kind]
+    const [hint] = prompts[kind]
     const old = record(kind)?.value
     const stale = old && !current(kind, data.version)
     const draftKey = [kind, plan.revision, data.version].join('/')
@@ -192,9 +169,9 @@ export async function bindDecisions() {
       overview(kind, data) +
       `<div class="split">
  <form class="panel box" id="choiceForm">
- <h2>${question}</h2><p>${hint}</p>
- <div class="actions">${link(lessonPath(section, kind), '回看相关章节' + icon('chevron-right', 16), 'more')}${link('courses/' + kind, '本课目录', 'more')}</div>
- ${stale ? `<p class="lab-warn">需求单或教学包已更新。上次选择为 ${esc(old.model)}，请重新核查后保存。${!items.some((i) => id(i) === old.item) ? '原型号已移除，下面暂选示例型号。' : ''}</p>` : ''}
+ <h2>${label(kind)}选配</h2><p>${hint}</p>
+ ${link('wiki/' + kind, '查看完整规格' + icon('chevron-right', 16), 'more')}
+ ${stale ? `<p class="lab-warn">需求单或示例包已更新。上次选择为 ${esc(old.model)}，请重新核查后保存。${!items.some((i) => id(i) === old.item) ? '原型号已移除，下面暂选示例型号。' : ''}</p>` : ''}
  <div class="choice-grid">${items.map((item, i) => `<label><input type="radio" name="candidate" value="${i}" ${initial === id(item) ? 'checked' : ''}><b>${esc(item?.model || '不装独显')}</b><small>${specs(item, kind, data)}</small><strong data-total="${i}">正在核价…</strong></label>`).join('')}</div>
  ${fields.map(([key, text], i) => `<label>${text}${i === 0 ? '（必填）' : ''}<textarea rows="${i === 0 ? 3 : 2}" maxlength="${i === 0 ? 800 : 400}" name="${key}" ${i === 0 ? 'required' : ''}>${esc(values?.[key])}</textarea></label>`).join('')}
  <div class="actions"><button class="btn primary" id="saveDecision">${icon('save', 16)}保存本项</button><small role="status" id="choiceStatus"></small></div></form>
@@ -210,7 +187,7 @@ export async function bindDecisions() {
           .filter((k) => current(k, data.version))
           .map(
             (k) =>
-              `<a class="row" href="#decisions/${k}">${art(course(k).art)}<span class="grow">${esc(record(k).value.model)}<small>${esc(record(k).value.reason)}</small></span></a>`,
+              `<a class="row" href="#decisions/${k}">${art(kinds.indexOf(k))}<span class="grow">${esc(record(k).value.model)}<small>${esc(record(k).value.reason)}</small></span></a>`,
           )
           .join('') || '<p>保存第一项后，可以继续其他配件。</p>'
     }
@@ -254,7 +231,7 @@ export async function bindDecisions() {
        `<div class="verdict ${c.status}"><b>${esc(c.title)} · ${c.status === 'fail' ? '冲突' : c.status === 'warning' ? '有条件' : '待核实'}</b><p>${esc(c.reason)}</p></div>`,
    )
    .join('')}
- <small>虚构教学型号。可保留冲突，下一步再调整其他配件。</small>`
+ <small>虚构示例型号。可保留冲突，下一步再调整其他配件。</small>`
     }
     form.oninput = (event) => {
       if (event.target.name === 'candidate') {

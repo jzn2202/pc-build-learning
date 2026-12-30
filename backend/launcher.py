@@ -126,7 +126,7 @@ def stop():
     (DATA / ("stop-" + info["id"])).touch()
     for _ in range(100):
         if not STATE.exists():
-            print("已停止装机配置学习。")
+            print("已停止装机配置助手。")
             return
         time.sleep(0.1)
     raise RuntimeError("停止超时，未强制结束其他程序。")
