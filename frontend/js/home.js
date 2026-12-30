@@ -37,8 +37,8 @@ export function dashboard(all) {
  <p>${plan ? '主机预算 ¥' + (plan.budget - plan.peripherals).toLocaleString('zh-CN') + ' · ' + esc(plan.monitor === 'unknown' ? '显示目标待确认' : plan.monitor) : '选择配件，核算整机费用，检查兼容性。'}</p>
  <div class="actions">${link(plan ? 'lab/plan' : 'lab', (plan ? '带入需求单' : '开始选配') + icon('arrow-right', 17), 'btn white')}${link('foundations', plan ? '修改需求单' : '填写需求单', 'btn ghost')}</div>
  </div></section>
- <div class="section spaced"><h2>硬件库</h2>${link('decisions', '我的选件单' + icon('chevron-right', 16), 'more')}</div>
- <p id="scope">虚构型号与示例报价，仅供模拟。</p>
+ <div class="section spaced"><h2>模拟选配</h2>${link('decisions', '我的选件单' + icon('chevron-right', 16), 'more')}</div>
+ <div class="market-link"><a href="#wiki" class="more">查实物型号与显卡限长 ${icon('arrow-right', 16)}</a> <span id="scope">虚构型号与示例报价，仅供模拟。</span></div>
  <div class="parts">${kinds.map((k, i) => link('wiki/' + k, `${art(i)}<span class="grow"><strong>${hardware[i]}</strong><small id="count-${k}">查看规格</small></span>${icon('chevron-right', 16)}`, 'panel partcard')).join('')}</div>
  <div class="dash">
  <section class="panel box"><div class="section"><h2>最近方案</h2>${link('builds', '查看全部' + icon('chevron-right', 15), 'more')}</div>${records}</section>
@@ -88,9 +88,9 @@ export async function bindDashboard(all) {
 export function catalog() {
   return (
     heading(
-      '硬件库',
+      '硬件库 · 模拟型号',
       '按类别查看示例型号、规格和资料来源。',
-      link('lab', '整机选配', 'btn primary'),
+      link('wiki', '查看实物型号', 'btn soft'),
     ) + '<div id="catalog">正在读取硬件库…</div>'
   )
 }

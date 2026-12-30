@@ -84,6 +84,64 @@ async function test() {
     await has('LAB-MINI', '#catalog')
     await has('模拟负载', '#catalog')
     await snap('builder-catalog')
+    await click('nav a[href="#wiki"]')
+    await has('显卡限长 315 mm')
+    await has('余量 11 mm', '[data-product=prime-5070]')
+    await has('超出 14 mm', '[data-product=tuf-5070]')
+    await snap('builder-market')
+    await page.setViewportSize({ width: 390, height: 900 })
+    await snap('builder-market-mobile')
+    await page.setViewportSize({ width: 1440, height: 950 })
+    await page.selectOption('#gpuChip', 'RTX 5070')
+    await has('匹配 2 张')
+    await click('#fitOnly')
+    assert.equal(await page.locator('.market-card').count(), 1)
+    await page.selectOption('#caseLayout', 'radiator360')
+    await has('限长待核实')
+    assert.equal(await page.locator('.market-card').count(), 0)
+    await page.selectOption('#casePick', 'north')
+    await click('#fitOnly')
+    await has('超出 4 mm', '[data-product=prime-5070]')
+    await page.selectOption('#caseLayout', 'fan')
+    await has('余量 51 mm', '[data-product=prime-5070]')
+    await click('#search')
+    await page.fill('#query', 'DUAL-RTX5060TI-O16G')
+    await click('#results a')
+    await has('余量 86 mm', '[data-product=dual-5060ti]')
+    await click('[data-product=dual-5060ti] summary')
+    await has('1 × 8-pin')
+    await page.selectOption('#casePick', 'north')
+    await page.selectOption('#caseLayout', 'radiator360')
+    await click('#fitOnly')
+    await click('[data-quote=dual-5060ti]')
+    await page.fill('[name=shop]', '隔离样本')
+    await page.fill('[name=amount]', '1234.56')
+    await page.fill('[name=url]', 'https://example.org/item')
+    await page.fill('[name=location]', '临时报价')
+    await click('#quoteForm .primary')
+    await has('确认单件报价', '#modal')
+    await click('#applyChange')
+    await has('有效最低价 ¥1,234.56', '[data-product=dual-5060ti]')
+    await has('余量 71 mm', '[data-product=dual-5060ti]')
+    assert.equal(await page.locator('.market-card').count(), 1)
+    assert.ok(await page.isChecked('#fitOnly'))
+    await click('nav a[href="#settings"]')
+    await has('1 条报价')
+    const marketPack = await page.evaluate(async () =>
+      (await fetch('/api/v1/market/package')).json(),
+    )
+    marketPack.version++
+    marketPack.gpus[0].length = 318
+    await page.locator('#marketFile').setInputFiles({
+      name: 'check.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(marketPack)),
+    })
+    await has('304.0 → 318.0', '#modal')
+    await has('长度满足 → 超长', '#modal')
+    await click('#modal [data-close]')
+    await click('nav a[href="#wiki"]')
+    await has('余量 11 mm', '[data-product=prime-5070]')
     for (const route of [
       'courses',
       'lesson/ram/0',
@@ -392,6 +450,7 @@ async function test() {
         home: '#count-cpu',
         foundations: '#needs',
         'decisions/ram': '#choiceForm',
+        wiki: '#market .market-card',
         'wiki/gpu': '#catalog .box',
         lab: '#labReport .cost',
         bench: '#items',

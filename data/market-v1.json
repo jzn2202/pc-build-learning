@@ -1,0 +1,197 @@
+{
+  "format": 1,
+  "scope": "market",
+  "version": 1,
+  "gpus": [
+    {
+      "id": "prime-5070",
+      "brand": "ASUS",
+      "part": "PRIME-RTX5070-O12G",
+      "model": "PRIME-RTX5070-O12G",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5070",
+      "gb": 12,
+      "length": 304,
+      "width": 126,
+      "thickness": 50,
+      "slots": 2.5,
+      "watts": 750,
+      "pins": 16,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/prime/prime-rtx5070-o12g/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "tuf-5070",
+      "brand": "ASUS",
+      "part": "TUF-RTX5070-O12G-GAMING",
+      "model": "TUF-RTX5070-O12G-GAMING",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5070",
+      "gb": 12,
+      "length": 329,
+      "width": 140,
+      "thickness": 62.5,
+      "slots": 3.125,
+      "watts": 750,
+      "pins": 16,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/tuf-gaming/tuf-rtx5070-o12g-gaming/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "dual-5060ti",
+      "brand": "ASUS",
+      "part": "DUAL-RTX5060TI-O16G",
+      "model": "DUAL-RTX5060TI-O16G",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5060 Ti",
+      "gb": 16,
+      "length": 229,
+      "width": 120,
+      "thickness": 50,
+      "slots": 2.5,
+      "watts": 550,
+      "pins": 8,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/dual/dual-rtx5060ti-o16g/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "prime-5060ti",
+      "brand": "ASUS",
+      "part": "PRIME-RTX5060TI-O16G",
+      "model": "PRIME-RTX5060TI-O16G",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5060 Ti",
+      "gb": 16,
+      "length": 304,
+      "width": 120,
+      "thickness": 50,
+      "slots": 2.5,
+      "watts": 550,
+      "pins": 8,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/prime/prime-rtx5060ti-o16g/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "prime-5060ti-8",
+      "brand": "ASUS",
+      "part": "PRIME-RTX5060TI-O8G",
+      "model": "PRIME-RTX5060TI-O8G",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5060 Ti",
+      "gb": 8,
+      "length": 304,
+      "width": 120,
+      "thickness": 50,
+      "slots": 2.5,
+      "watts": 550,
+      "pins": 8,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/prime/prime-rtx5060ti-o8g/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "dual-5060",
+      "brand": "ASUS",
+      "part": "DUAL-RTX5060-O8G",
+      "model": "DUAL-RTX5060-O8G",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5060",
+      "gb": 8,
+      "length": 228,
+      "width": 123,
+      "thickness": 50,
+      "slots": 2.5,
+      "watts": 550,
+      "pins": 8,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/dual/dual-rtx5060-o8g/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "tuf-5080",
+      "brand": "ASUS",
+      "part": "TUF-RTX5080-O16G-GAMING",
+      "model": "TUF GAMING RTX5080 O16G GAMING",
+      "revision": "官网未区分批次",
+      "chip": "RTX 5080",
+      "gb": 16,
+      "length": 348,
+      "width": 146,
+      "thickness": 72,
+      "slots": 3.6,
+      "watts": 850,
+      "pins": 16,
+      "source": {
+        "url": "https://www.asus.com.cn/motherboards-components/graphics-cards/tuf-gaming/tuf-rtx5080-o16g-gaming/techspec/",
+        "location": "中国官网 · 型号、显示核心、显存大小、尺寸 (mm)、推荐电源 (W)、供电接口与插槽",
+        "checked": "2026-12-30"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "meshify-c",
+      "brand": "Fractal Design",
+      "model": "Meshify C",
+      "part": "FD-CA-MESH-C-BKO",
+      "revision": "官网未区分批次",
+      "limits": {
+        "fan": 315
+      },
+      "source": {
+        "url": "https://assets.fractal-design.com/files/uxzbxy2o/production/08ea73445ffbd607b475bea97ac1ac4f00757bf5.pdf#page=4",
+        "location": "英文产品表 · 第 4 页显卡限长 (mm)，第 4 页料号",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "north",
+      "brand": "Fractal Design",
+      "model": "North Charcoal Black",
+      "part": "FD-C-NOR1C-01",
+      "revision": "官网未区分批次",
+      "limits": {
+        "fan": 355,
+        "radiator360": 300
+      },
+      "source": {
+        "url": "https://assets.fractal-design.com/files/uxzbxy2o/production/23a01a08f4b1cecd7b3efda20f85d8dcee09d891.pdf#page=6",
+        "location": "英文产品表 · 第 6 页显卡限长 (mm)，第 7 页料号",
+        "checked": "2026-12-30"
+      }
+    },
+    {
+      "id": "meshify-2",
+      "brand": "Fractal Design",
+      "model": "Meshify 2 Compact Black Solid",
+      "part": "FD-C-MES2C-01",
+      "revision": "官网未区分批次",
+      "limits": {
+        "fan": 341,
+        "bare": 360
+      },
+      "source": {
+        "url": "https://assets.fractal-design.com/files/uxzbxy2o/production/957ad6ea3e40c76bf4dbae6baf505bad55f3984d.pdf#page=5",
+        "location": "英文产品表 · 第 5 页显卡限长 (mm)，第 7 页料号",
+        "checked": "2026-12-30"
+      }
+    }
+  ],
+  "quotes": []
+}

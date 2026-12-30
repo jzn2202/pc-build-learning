@@ -7,20 +7,22 @@ const reasons = {
   import: '导入前',
 }
 const counts = (v) =>
-  `${v.builds} 份旧机方案 · ${v.lab} 份整机方案 · ${v.plans ?? 0} 份需求单 · ${v.decisions ?? 0} 项选件记录`
+  `${v.builds} 份旧机方案 · ${v.lab} 份整机方案 · ${v.plans ?? 0} 份需求单 · ${v.decisions ?? 0} 项选件记录 · 实物 v${v.market ?? 1} · ${v.quotes ?? 0} 条报价`
 export function maintenance(theme) {
   return `<div class="split"><div class="stack">
  <section class="panel box"><div class="section"><h2>${icon('history')}本机备份</h2><button class="btn primary" id="backup">${icon('save', 16)}立即备份</button></div>
- <p>保存需求单、选件记录、方案、示例包更新和偏好设置。备份保存在项目的 backups 目录。</p>
+ <p>保存需求单、选件记录、方案、实物资料、报价、示例包更新和偏好设置。备份保存在项目的 backups 目录。</p>
  <div id="backups" aria-live="polite"></div></section>
  <section class="panel box"><h2>${icon('boxes')}示例数据包</h2><p>仅用于整机模拟选配。可预览完整 JSON 包的变更和案例复查结果，确认前不写入。每包不超过 2 MB。</p>
  <div class="actions"><label class="btn soft" for="upload" tabindex="0">${icon('folder-open', 16)}选择文件并预览</label><input id="upload" type="file" accept=".json" hidden><a href="/api/v1/lab/package" class="btn" download>导出当前示例包</a></div>
  <button class="more action-link" id="auditLab">复查全部配置案例</button><p id="importStatus" role="status"></p></section></div>
- <div class="stack"><section class="panel box lab-theme"><h2>外观</h2>${theme}</section>
+ <div class="stack"><section class="panel box"><h2>${icon('boxes')}实物资料包</h2>
+<p>显卡、机箱与个人报价。导出文件包含店铺和来源，分享前请核对。仅导入可信的完整 JSON 包，最大 2 MB。</p>
+<div class="actions"><button class="btn soft" id="marketChoose">预览实物包</button><input id="marketFile" type="file" accept=".json" hidden><a href="/api/v1/market/package" class="btn" download>导出实物包</a></div><p id="marketStatus" role="status"></p><a href="#wiki" class="more">查看实物型号与报价</a></section><section class="panel box lab-theme"><h2>外观</h2>${theme}</section>
 </div></div>`
 }
 
-function confirm(title, content, label, action, ticket) {
+export function confirm(title, content, label, action, ticket, onSaved) {
   popup(
     title,
     `<div class="maintenance-review">${content}</div><p>确认后会先备份当前数据，再执行操作。</p><div class="actions"><button class="btn" data-close>取消</button><button class="btn primary" id="applyChange">${label}</button></div><p role="alert" id="changeError"></p>`,
@@ -32,11 +34,18 @@ function confirm(title, content, label, action, ticket) {
     const { preview, base, sha256 } = ticket
     try {
       await api(action + '/apply', 'POST', { preview, base, sha256 })
+      if (onSaved) {
+        if (apply.isConnected) $('#modal').close()
+        await onSaved()
+        return
+      }
       sessionStorage.setItem(
         'maintenanceResult',
-        action === 'imports'
-          ? '已更新示例包，原有方案保留。'
-          : '已恢复本机数据，恢复前的内容已自动备份。',
+        action === 'market'
+          ? '实物资料已更新，示例方案保持不变。'
+          : action === 'imports'
+            ? '已更新示例包，原有方案保留。'
+            : '已恢复本机数据，恢复前的内容已自动备份。',
       )
       location.reload()
     } catch (e) {
@@ -129,6 +138,33 @@ export async function bindMaintenance() {
         )
     } catch (e) {
       toast(e.message, true)
+    }
+  }
+  const marketFile = $('#marketFile'),
+    marketStatus = $('#marketStatus')
+  $('#marketChoose').onclick = () => marketFile.click()
+  marketFile.onchange = async () => {
+    const file = marketFile.files[0]
+    if (!file) return
+    marketFile.value = ''
+    marketStatus.textContent = '正在检查实物资料…'
+    try {
+      if (file.size > 2097152) throw Error('实物资料不能超过 2 MB')
+      const r = await api('market/preview', 'POST', await file.text())
+      if (!marketFile.isConnected) return
+      marketStatus.textContent = r.duplicate
+        ? '当前已是同一实物包。'
+        : '预览完成，确认后才写入。'
+      if (!r.duplicate)
+        confirm(
+          '更新实物资料',
+          `<p>v${r.version} · ${r.count} 个型号 · ${r.quotes} 条报价。请自行核对来源和规格，格式检查不验证内容真实性。</p><b>已有组合中有 ${r.impact.count} 项长度判断变化</b>${r.impact.examples.map((c) => '<p>' + esc(c) + '</p>').join('')}${r.impact.count > 40 ? '<p>仅列前 40 项</p>' : ''}<h3>资料变化</h3>${r.changes.map((c) => '<p>' + esc(c) + '</p>').join('')}`,
+          '确认更新',
+          'market',
+          r,
+        )
+    } catch (e) {
+      marketStatus.textContent = e.message
     }
   }
   input.onchange = async () => {

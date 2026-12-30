@@ -15,8 +15,18 @@ from .reports import store_snapshot, snapshot_view, saved, reassess, changes
 from .catalog import Catalog, FIELDS, TABLES, Positive, canonical, current
 from .lab import SCENARIOS, Selection, Search, alternatives, evaluate, gpu_groups
 from .store import database
+from .market import Market, current_market
 
 MAX_BYTES = 2 * 1024 * 1024
+
+
+async def read_package(request):
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > MAX_BYTES:
+            raise HTTPException(413, "数据包不能超过 2 MB")
+        body.extend(chunk)
+    return body.decode("utf-8-sig")
 
 
 class Backup(BaseModel):
@@ -247,12 +257,7 @@ def register(app, api, recovery):
 
     @api.post("/imports/preview")
     async def preview(request: Request):
-        body = bytearray()
-        async for chunk in request.stream():
-            if len(body) + len(chunk) > MAX_BYTES:
-                raise HTTPException(413, "示例包不能超过 2 MB")
-            body.extend(chunk)
-        candidate = Catalog(body.decode("utf-8-sig"))
+        candidate = Catalog(await read_package(request))
         with database(path) as db:
             old = current(db)
         if candidate.digest == old.digest:
@@ -292,6 +297,54 @@ def register(app, api, recovery):
                 raise HTTPException(409, "示例包已变更，请重新预览。")
             db.execute(
                 "INSERT INTO lab_imports(version,digest,package) VALUES (?,?,?)",
+                (candidate.pack.version, candidate.digest, candidate.text),
+            )
+        return dict(backup=backup["id"], version=candidate.pack.version)
+
+    @api.get("/market")
+    def market():
+        with database(path) as db:
+            return current_market(db).view()
+
+    @api.get("/market/package")
+    def market_package():
+        with database(path) as db:
+            bundle = current_market(db)
+        return Response(bundle.text, media_type="application/json", headers={
+            "Content-Disposition": f'attachment; filename="market-v{bundle.pack.version}.json"'
+        })
+
+    @api.post("/market/preview")
+    async def market_preview(request: Request):
+        candidate = Market(await read_package(request))
+        if len(candidate.text.encode()) > MAX_BYTES:
+            raise HTTPException(413, "规范化后的实物资料包不能超过 2 MB")
+        with database(path) as db:
+            old = current_market(db)
+        if old.digest == candidate.digest:
+            return dict(duplicate=True)
+        changes = candidate.changes(old)
+        return issue("market", dict(
+            base=old.digest, sha256=candidate.digest, version=candidate.pack.version,
+            changes=changes, count=len(candidate.items), quotes=len(candidate.quotes),
+            impact=candidate.fit_changes(old),
+        ), candidate)
+
+    @api.post("/market/apply")
+    def apply_market(obj: Confirmation):
+        _, candidate = consume("market", obj)
+
+        def check_base(db):
+            if current_market(db).digest != obj.base:
+                raise HTTPException(409, "实物资料已变化，请重新预览。")
+
+        with database(path) as db:
+            check_base(db)
+        backup = recovery.create("import")
+        with database(path, write=True) as db:
+            check_base(db)
+            db.execute(
+                "INSERT INTO market_imports(version,digest,package) VALUES (?,?,?)",
                 (candidate.pack.version, candidate.digest, candidate.text),
             )
         return dict(backup=backup["id"], version=candidate.pack.version)

@@ -11,11 +11,12 @@ from tempfile import TemporaryDirectory
 
 from .store import database, initialize
 from .catalog import DATA, FIELDS, Catalog, current, canonical
+from .market import check_history, current_market
 from .domain import Draft, StudyPlan
 from .decisions import SavedDecision
 
-APP_VERSION = "0.5.0-dev"
-TABLES = ("settings", "records", "events", "lab_imports", "lab_builds")
+APP_VERSION = "0.5.1-dev"
+TABLES = ("settings", "records", "events", "lab_imports", "lab_builds", "market_imports")
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -43,6 +44,8 @@ LEGACY_TOPICS = {"display", "upgrade", "software", "research", "inspection"}
 
 def resources(version=APP_VERSION):
     files = [DATA / "fields.json", DATA / "teaching.json"]
+    if version == APP_VERSION:
+        files.append(DATA / "market-v1.json")
     result = {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
     if version == "0.3.0":
         result.update({k: LEGACY_HASHES[k] for k in ("cpu.md", "quiz.json")})
@@ -94,6 +97,8 @@ def check(db):
             Draft.model_validate(v["draft"])
             if not isinstance(v["report"]["checks"], list):
                 raise ValueError("方案快照缺少诊断")
+    if schema(db) >= 4:
+        check_history(db)
     if schema(db) >= 3:
         for version, expected, text in db.execute("SELECT version,digest,package FROM lab_imports"):
             cat = Catalog(text)
@@ -108,7 +113,9 @@ def check(db):
 def summary(db):
     if schema(db) == 1:
         return dict(plans=0, decisions=0, builds=0, lab=0, catalog=0)
-    return dict(plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[0],
+    market = current_market(db).pack if schema(db) >= 4 else None
+    return dict(market=market.version if market else 1, quotes=len(market.quotes) if market else 0,
+                plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[0],
                 decisions=db.execute("SELECT count(*) FROM records WHERE kind='decision'").fetchone()[0],
                 builds=db.execute("SELECT count(*) FROM events WHERE kind='build'").fetchone()[0],
                 lab=db.execute("SELECT count(*) FROM lab_builds").fetchone()[0] if schema(db) >= 3 else 0,
@@ -131,7 +138,7 @@ class Recovery:
         if path.exists() and path.stat().st_size:
             with database(path) as db:
                 version = schema(db)
-            if version in (1, 2):
+            if version in (1, 2, 3):
                 self.create("upgrade")
 
     def create(self, reason):
@@ -176,8 +183,8 @@ class Recovery:
         legacy = isinstance(meta, dict) and meta.get("app") == "0.3.0"
         if not isinstance(meta, dict) or meta.get("resources") != resources(meta.get("app")):
             raise ValueError("备份清单或示例包版本不匹配，请核对原始程序文件。")
-        if (meta["id"] != key or meta["schema"] not in (1, 2, 3) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
-                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", "0.4.0-dev", "0.4.1-dev", APP_VERSION)):
+        if (meta["id"] != key or meta["schema"] not in (1, 2, 3, 4) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
+                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", "0.4.0-dev", "0.4.1-dev", "0.5.0-dev", APP_VERSION)):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:

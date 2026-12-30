@@ -19,6 +19,7 @@ import {
   toast,
   empty,
 } from './shared.js'
+import { market, bindMarket } from './market.js'
 import { dashboard, bindDashboard, catalog, bindCatalog } from './home.js'
 import { bench, bindBench, snapshot, calc, bindCalc } from './work.js'
 
@@ -83,6 +84,13 @@ function search() {
         lab: '整机选配 兼容性 价格 套餐',
       }[k],
     ]),
+    [
+      'wiki/market',
+      '实物型号 · 显卡限长',
+      'boxes',
+      '硬件库',
+      '显卡 机箱 净空 报价',
+    ],
     ['bench', '旧机升级', 'cpu', '装机工作台', 'CPU BIOS 插槽 固件'],
     ...kinds.map((k, i) => [
       'wiki/' + k,
@@ -138,6 +146,21 @@ function search() {
       q.oninput()
     })
     .catch((e) => toast(e.message))
+  api('market')
+    .then(({ gpus, cases }) => {
+      if (!q.isConnected) return
+      targets.push(
+        ...[...gpus, ...cases].map((i) => [
+          'wiki/market/' + i.id,
+          i.model,
+          'boxes',
+          '实物型号 · ' + i.brand,
+          i.part + ' ' + i.brand + ' ' + (i.chip || ''),
+        ]),
+      )
+      q.oninput()
+    })
+    .catch((e) => toast(e.message))
   q.onkeydown = (e) => {
     const items = [...document.querySelectorAll('#results a')]
     if (!items.length) return
@@ -155,7 +178,7 @@ function search() {
 }
 function settings() {
   return (
-    heading('系统管理', '管理这台电脑上的外观、备份和示例数据。') +
+    heading('系统管理', '管理本机外观、备份、实物资料与示例包。') +
     maintenance(themeGroup(true))
   )
 }
@@ -171,7 +194,7 @@ async function render() {
   const pages = {
     home: () => dashboard(false),
     builds: () => dashboard(true),
-    wiki: catalog,
+    wiki: !val || val === 'market' ? market : catalog,
     foundations,
     decisions,
     lab,
@@ -207,7 +230,10 @@ async function render() {
   window.scrollTo(0, 0)
   theme(state.theme)
   if (key === 'home' || key === 'builds') bindDashboard(key === 'builds')
-  if (key === 'wiki') bindCatalog(state.current)
+  if (key === 'wiki') {
+    if (!val || val === 'market') bindMarket(sub)
+    else bindCatalog(state.current)
+  }
   if (key === 'foundations') bindFoundations()
   if (key === 'decisions') bindDecisions()
   if (key === 'compare') bindCompare(val, sub)
