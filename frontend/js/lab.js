@@ -36,7 +36,7 @@ const drafts = new Map()
 let scenario = 'office',
   version
 export function benchTabs(lab = false) {
-  return `<div class="bench-tabs" aria-label="装机类型">${link('bench', icon('cpu', 17) + '旧机升级', lab ? '' : 'chosen')}${link('lab', icon('boxes', 17) + '整机选配', lab ? 'chosen' : '')}</div>`
+  return `<div class="bench-tabs" aria-label="装机类型">${link('bench', icon('cpu', 17) + '旧机升级', lab ? '' : 'chosen')}${link('lab', icon('boxes', 17) + '整机选配', lab ? 'chosen' : '')}${link('rig', '实物装机', '')}</div>`
 }
 
 export function specTable(item, data) {

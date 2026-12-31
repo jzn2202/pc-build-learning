@@ -35,7 +35,7 @@ class BuilderTests(unittest.TestCase):
                                           json={"theme": "dark"}).status_code, 200)
         self.client = self.boot()
         self.assertEqual(self.state()["theme"], "dark")
-        self.assertEqual(self.client.get("/api/v1/health").json()["schema_version"], 4)
+        self.assertEqual(self.client.get("/api/v1/health").json()["schema_version"], 5)
 
     def test_local_boundary(self):
         self.assertEqual(self.client.get("/", headers={"Host": "example.test"}).status_code, 403)
@@ -103,7 +103,7 @@ class BuilderTests(unittest.TestCase):
         self.assertFalse(self.state()["records"])
         self.assertFalse({"topics", "library", "questions", "sections"} & self.state().keys())
         backup = post("backups")
-        self.assertEqual(set(backup["resources"]), {"fields.json", "teaching.json", "market-v1.json"})
+        self.assertEqual(set(backup["resources"]), {"fields.json", "teaching.json", "market-v1.json", "open-parts.json"})
         manifest = self.data / "backups" / backup["id"] / "manifest.json"
         with database(path, write=True) as db:
             db.execute("DELETE FROM records")

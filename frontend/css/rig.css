@@ -1,0 +1,113 @@
+#real,
+.real-pair,
+.real-check {
+  overflow-wrap: anywhere;
+}
+.real-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.real-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.real-pair,
+.real-flags,
+.real-tabs {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.real-tabs {
+  justify-content: flex-start;
+  margin: 0 0 18px;
+}
+.real-row,
+.real-check {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+}
+.real-report {
+  position: sticky;
+  top: 85px;
+  max-height: calc(100vh - 110px);
+  overflow: auto;
+}
+.real-report strong {
+  font-size: 22px;
+  color: var(--blue);
+}
+.real-check span {
+  float: right;
+}
+.real-check small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.result-满足 {
+  color: var(--success);
+}
+.result-冲突 {
+  color: var(--red);
+}
+.result-待核实 {
+  color: var(--amber);
+}
+.real-flags {
+  justify-content: flex-start;
+  color: var(--muted);
+  font-size: 14px;
+}
+.real-flags span {
+  margin-left: auto;
+}
+#real :is(input, select, textarea):not([type='checkbox']),
+.real-fields :is(input, select, textarea):not([type='checkbox']) {
+  min-width: 0;
+  width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 9px 10px;
+  border-radius: 9px;
+  margin: 6px 0;
+}
+#real label {
+  font-size: 14px;
+  display: block;
+}
+#real input[type='checkbox'] {
+  display: inline;
+  width: 16px;
+  vertical-align: middle;
+  accent-color: var(--blue);
+}
+#real .stack {
+  min-width: 0;
+}
+@media (max-width: 1050px) {
+  .real-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .real-report {
+    position: static;
+    max-height: none;
+  }
+}
+@media (max-width: 560px) {
+  .real-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .real-tabs {
+    gap: 6px;
+  }
+  .real-tabs .btn {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+}

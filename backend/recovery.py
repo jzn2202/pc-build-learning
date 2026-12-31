@@ -1,4 +1,5 @@
 """Local SQLite snapshots. Restore data rows inside one rollback-capable transaction."""
+
 from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from hashlib import file_digest, sha256
@@ -15,8 +16,16 @@ from .market import check_history, current_market
 from .domain import Draft, StudyPlan
 from .decisions import SavedDecision
 
-APP_VERSION = "0.5.1-dev"
-TABLES = ("settings", "records", "events", "lab_imports", "lab_builds", "market_imports")
+APP_VERSION = "0.6.0-dev"
+TABLES = (
+    "settings",
+    "records",
+    "events",
+    "lab_imports",
+    "lab_builds",
+    "market_imports",
+    "workspace",
+)
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -37,15 +46,17 @@ LEGACY_HASHES = {
     "psu.md": "fbfb5b2fda6f8c8b0bd01f488b74c5e19b4f0c8df8325f962881c47304293013",
     "cooler.md": "7bcd35b3e40cc39a0842eb3d716ec1e16b3ed7ad597d977b3aad22210ed11bc3",
     "case.md": "74611f6ba8868b2c922b61c1a49636d5e20218c5444d3cf90d9526c715cd5077",
-    "topics.json": "c7a386998d2cce4ef49270cbe2faa61a512bc3796627920df3c21f1149da00ec"
+    "topics.json": "c7a386998d2cce4ef49270cbe2faa61a512bc3796627920df3c21f1149da00ec",
 }
 LEGACY_TOPICS = {"display", "upgrade", "software", "research", "inspection"}
 
 
 def resources(version=APP_VERSION):
     files = [DATA / "fields.json", DATA / "teaching.json"]
-    if version == APP_VERSION:
+    if version in ("0.5.1-dev", APP_VERSION):
         files.append(DATA / "market-v1.json")
+    if version == APP_VERSION:
+        files.append(DATA / "open-parts.json")
     result = {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
     if version == "0.3.0":
         result.update({k: LEGACY_HASHES[k] for k in ("cpu.md", "quiz.json")})
@@ -66,7 +77,10 @@ def schema(db):
 
 
 def check(db):
-    if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or db.execute("PRAGMA foreign_key_check").fetchone():
+    if (
+        db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"
+        or db.execute("PRAGMA foreign_key_check").fetchone()
+    ):
         raise ValueError("数据库完整性检查未通过")
     if db.execute("SELECT COUNT(*) FROM settings").fetchone()[0] != 1:
         raise ValueError("缺少本机设置")
@@ -83,24 +97,44 @@ def check(db):
             SavedDecision.model_validate(v).validate_kind(course)
         elif kind == "draft":
             Draft.model_validate(v)
-        elif kind == "progress" and (not isinstance(v, dict) or v.get("section") not in range(4)):
+        elif kind == "progress" and (
+            not isinstance(v, dict) or v.get("section") not in range(4)
+        ):
             raise ValueError("阅读章节引用无效")
         elif kind.startswith("note") and not isinstance(v, str):
             raise ValueError("笔记格式错误")
     for kind, raw in db.execute("SELECT kind,payload FROM events"):
         v = json.loads(raw)
-        if kind == "topic" and (v.get("topic") not in LEGACY_TOPICS or v.get("choice") not in range(3)):
+        if kind == "topic" and (
+            v.get("topic") not in LEGACY_TOPICS or v.get("choice") not in range(3)
+        ):
             raise ValueError("专题题目引用无效")
-        if kind == "quiz" and (v.get("course", "cpu") not in FIELDS or v.get("question") not in range(4)):
+        if kind == "quiz" and (
+            v.get("course", "cpu") not in FIELDS or v.get("question") not in range(4)
+        ):
             raise ValueError("题目引用无效")
         if kind in ("step", "build"):
             Draft.model_validate(v["draft"])
             if not isinstance(v["report"]["checks"], list):
                 raise ValueError("方案快照缺少诊断")
+    if schema(db) >= 5:
+        from .rig import Plan
+
+        for kind, raw in db.execute("SELECT kind,payload FROM workspace"):
+            item = json.loads(raw)
+            if kind != "rig" or not isinstance(item, dict):
+                raise ValueError("无效的实物方案记录")
+            plan = Plan.model_validate(item["plan"])
+            if not isinstance(item.get("report"), dict) or set(
+                item["report"]["items"]
+            ) != {k for k, v in plan.parts.items() if v}:
+                raise ValueError("实物快照缺失")
     if schema(db) >= 4:
         check_history(db)
     if schema(db) >= 3:
-        for version, expected, text in db.execute("SELECT version,digest,package FROM lab_imports"):
+        for version, expected, text in db.execute(
+            "SELECT version,digest,package FROM lab_imports"
+        ):
             cat = Catalog(text)
             if version != cat.pack.version or expected != cat.digest:
                 raise ValueError("历史示例包校验失败")
@@ -114,12 +148,26 @@ def summary(db):
     if schema(db) == 1:
         return dict(plans=0, decisions=0, builds=0, lab=0, catalog=0)
     market = current_market(db).pack if schema(db) >= 4 else None
-    return dict(market=market.version if market else 1, quotes=len(market.quotes) if market else 0,
-                plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[0],
-                decisions=db.execute("SELECT count(*) FROM records WHERE kind='decision'").fetchone()[0],
-                builds=db.execute("SELECT count(*) FROM events WHERE kind='build'").fetchone()[0],
-                lab=db.execute("SELECT count(*) FROM lab_builds").fetchone()[0] if schema(db) >= 3 else 0,
-                catalog=current(db).pack.version if schema(db) >= 3 else 0)
+    return dict(
+        rigs=db.execute("SELECT count(*) FROM workspace WHERE kind='rig'").fetchone()[0]
+        if schema(db) >= 5
+        else 0,
+        market=market.version if market else 1,
+        quotes=len(market.quotes) if market else 0,
+        plans=db.execute("SELECT count(*) FROM records WHERE kind='plan'").fetchone()[
+            0
+        ],
+        decisions=db.execute(
+            "SELECT count(*) FROM records WHERE kind='decision'"
+        ).fetchone()[0],
+        builds=db.execute("SELECT count(*) FROM events WHERE kind='build'").fetchone()[
+            0
+        ],
+        lab=db.execute("SELECT count(*) FROM lab_builds").fetchone()[0]
+        if schema(db) >= 3
+        else 0,
+        catalog=current(db).pack.version if schema(db) >= 3 else 0,
+    )
 
 
 def fingerprint(db):
@@ -133,12 +181,16 @@ def fingerprint(db):
 class Recovery:
     def __init__(self, path):
         self.path = path
-        self.folder = (ROOT / "backups" if path.parent == ROOT / "database" else path.parent / "backups")
+        self.folder = (
+            ROOT / "backups"
+            if path.parent == ROOT / "database"
+            else path.parent / "backups"
+        )
         self.folder.mkdir(exist_ok=True)
         if path.exists() and path.stat().st_size:
             with database(path) as db:
                 version = schema(db)
-            if version in (1, 2, 3):
+            if version in (1, 2, 3, 4):
                 self.create("upgrade")
 
     def create(self, reason):
@@ -146,15 +198,28 @@ class Recovery:
         space(self.folder, self.path.stat().st_size)
         with TemporaryDirectory(dir=self.folder) as tmp:
             target = Path(tmp) / "snapshot.sqlite3"
-            with closing(sqlite3.connect(self.path)) as src, closing(sqlite3.connect(target)) as out:
+            with (
+                closing(sqlite3.connect(self.path)) as src,
+                closing(sqlite3.connect(target)) as out,
+            ):
                 src.backup(out)
                 version = schema(out)
                 check(out)
-                info = dict(id=key, app=APP_VERSION, schema=version, reason=reason,
-                            created=datetime.now(timezone.utc).isoformat(), counts=summary(out),
-                            content="hardware-v1", resources=resources(),
-                            size=target.stat().st_size, sha256=digest(target))
-            (target.parent / "manifest.json").write_text(canonical(info), encoding="utf8")
+                info = dict(
+                    id=key,
+                    app=APP_VERSION,
+                    schema=version,
+                    reason=reason,
+                    created=datetime.now(timezone.utc).isoformat(),
+                    counts=summary(out),
+                    content="hardware-v1",
+                    resources=resources(),
+                    size=target.stat().st_size,
+                    sha256=digest(target),
+                )
+            (target.parent / "manifest.json").write_text(
+                canonical(info), encoding="utf8"
+            )
             target.parent.rename(self.folder / key)
         return info
 
@@ -163,10 +228,15 @@ class Recovery:
         for f in self.folder.glob("*/manifest.json"):
             try:
                 data = json.loads(f.read_text("utf8"))
-                if (data["id"] == f.parent.name and isinstance(data["created"], str)
-                        and data["reason"] in ("manual", "upgrade", "import", "restore")
-                        and isinstance(data["counts"], dict)
-                        and all(type(data["counts"].get(k)) is int for k in ("builds", "lab"))):
+                if (
+                    data["id"] == f.parent.name
+                    and isinstance(data["created"], str)
+                    and data["reason"] in ("manual", "upgrade", "import", "restore")
+                    and isinstance(data["counts"], dict)
+                    and all(
+                        type(data["counts"].get(k)) is int for k in ("builds", "lab")
+                    )
+                ):
                     result.append(data)
             except (OSError, ValueError, TypeError, KeyError):
                 continue
@@ -175,16 +245,35 @@ class Recovery:
     @contextmanager
     def verified(self, key):
         directory = self.folder / key
-        if not (len(key) == 32 and all(c in "0123456789abcdef" for c in key)
-                and directory.resolve().parent == self.folder.resolve()):
+        if not (
+            len(key) == 32
+            and all(c in "0123456789abcdef" for c in key)
+            and directory.resolve().parent == self.folder.resolve()
+        ):
             raise ValueError("无效的备份编号")
         meta = json.loads((directory / "manifest.json").read_text("utf8"))
         src = directory / "snapshot.sqlite3"
         legacy = isinstance(meta, dict) and meta.get("app") == "0.3.0"
-        if not isinstance(meta, dict) or meta.get("resources") != resources(meta.get("app")):
+        if not isinstance(meta, dict) or meta.get("resources") != resources(
+            meta.get("app")
+        ):
             raise ValueError("备份清单或示例包版本不匹配，请核对原始程序文件。")
-        if (meta["id"] != key or meta["schema"] not in (1, 2, 3, 4) or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
-                or meta["app"] not in ("0.3.0", "0.3.1", "0.3.2", "0.4.0-dev", "0.4.1-dev", "0.5.0-dev", APP_VERSION)):
+        if (
+            meta["id"] != key
+            or meta["schema"] not in (1, 2, 3, 4, 5)
+            or meta["content"] != ("cpu-v1" if legacy else "hardware-v1")
+            or meta["app"]
+            not in (
+                "0.3.0",
+                "0.3.1",
+                "0.3.2",
+                "0.4.0-dev",
+                "0.4.1-dev",
+                "0.5.0-dev",
+                "0.5.1-dev",
+                APP_VERSION,
+            )
+        ):
             raise ValueError("备份版本不兼容，请使用对应版本的应用。")
         space(self.path.parent, src.stat().st_size + self.path.stat().st_size)
         with TemporaryDirectory(dir=self.path.parent) as tmp:
@@ -205,8 +294,13 @@ class Recovery:
 
     def preview(self, key):
         with self.verified(key) as (source, meta), database(self.path) as db:
-            return dict(id=key, sha256=meta["sha256"], base=fingerprint(db),
-                        before=summary(db), after=summary(source))
+            return dict(
+                id=key,
+                sha256=meta["sha256"],
+                base=fingerprint(db),
+                before=summary(db),
+                after=summary(source),
+            )
 
     def restore(self, ticket):
         with self.verified(ticket["id"]) as (source, meta):

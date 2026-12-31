@@ -25,7 +25,8 @@ export function dashboard(all) {
       heading(
         '我的方案',
         '按保存时间查看整机配置和旧机升级记录。',
-        link('lab', '新建方案', 'btn primary'),
+        link('rig', '实物方案', 'btn soft') +
+          link('lab', '新建方案', 'btn primary'),
       ) +
       '<section class="panel box">' +
       records +
@@ -38,7 +39,7 @@ export function dashboard(all) {
  <div class="actions">${link(plan ? 'lab/plan' : 'lab', (plan ? '带入需求单' : '开始选配') + icon('arrow-right', 17), 'btn white')}${link('foundations', plan ? '修改需求单' : '填写需求单', 'btn ghost')}</div>
  </div></section>
  <div class="section spaced"><h2>模拟选配</h2>${link('decisions', '我的选件单' + icon('chevron-right', 16), 'more')}</div>
- <div class="market-link"><a href="#wiki" class="more">查实物型号与显卡限长 ${icon('arrow-right', 16)}</a> <span id="scope">虚构型号与示例报价，仅供模拟。</span></div>
+ <div class="market-link"><a href="#rig" class="btn primary">实物装机</a><a href="#wiki" class="more">查实物型号与显卡限长 ${icon('arrow-right', 16)}</a> <span id="scope">虚构型号与示例报价，仅供模拟。</span></div>
  <div class="parts">${kinds.map((k, i) => link('wiki/' + k, `${art(i)}<span class="grow"><strong>${hardware[i]}</strong><small id="count-${k}">查看规格</small></span>${icon('chevron-right', 16)}`, 'panel partcard')).join('')}</div>
  <div class="dash">
  <section class="panel box"><div class="section"><h2>最近方案</h2>${link('builds', '查看全部' + icon('chevron-right', 15), 'more')}</div>${records}</section>

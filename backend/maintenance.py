@@ -323,6 +323,9 @@ def register(app, api, recovery):
             old = current_market(db)
         if old.digest == candidate.digest:
             return dict(duplicate=True)
+        from .parts import BASE
+        if candidate.items.keys() & BASE.keys():
+            raise ValueError("产品 ID 与实物装机目录重复")
         changes = candidate.changes(old)
         return issue("market", dict(
             base=old.digest, sha256=candidate.digest, version=candidate.pack.version,

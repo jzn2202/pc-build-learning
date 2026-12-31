@@ -1,3 +1,4 @@
+import { rig, bindRig } from './rig.js'
 import { lab, bindLab } from './lab.js'
 import { foundations, bindFoundations } from './foundations.js'
 import { decisions, bindDecisions } from './decisions.js'
@@ -91,6 +92,7 @@ function search() {
       '硬件库',
       '显卡 机箱 净空 报价',
     ],
+    ['rig', '实物装机', 'pc-case', '装机工作台', '真实 选配 预算 硬件 价格'],
     ['bench', '旧机升级', 'cpu', '装机工作台', 'CPU BIOS 插槽 固件'],
     ...kinds.map((k, i) => [
       'wiki/' + k,
@@ -198,6 +200,7 @@ async function render() {
     foundations,
     decisions,
     lab,
+    rig,
     bench,
     saved: snapshot,
     compare: compareBuilds,
@@ -218,8 +221,13 @@ async function render() {
   }
   state.current = kinds.includes(val) ? val : 'cpu'
   active =
-    { bench: 'lab', compare: 'builds', saved: 'builds', tool: 'tools' }[key] ||
-    key
+    {
+      rig: 'lab',
+      bench: 'lab',
+      compare: 'builds',
+      saved: 'builds',
+      tool: 'tools',
+    }[key] || key
   nav()
   topbar()
   menu(false)
@@ -237,6 +245,7 @@ async function render() {
   if (key === 'foundations') bindFoundations()
   if (key === 'decisions') bindDecisions()
   if (key === 'compare') bindCompare(val, sub)
+  if (key === 'rig') bindRig()
   if (key === 'lab')
     bindLab(val === 'plan' ? state.plan : null, val === 'saved' ? sub : null)
   if (key === 'settings') bindMaintenance()

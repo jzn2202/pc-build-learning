@@ -238,6 +238,7 @@ class LocalTests(TestCase):
         with database(self.path, write=True) as db:
             db.execute("DROP TABLE lab_imports")
             db.execute("DROP TABLE lab_builds")
+            db.execute("DROP TABLE workspace")
             db.execute("DROP TABLE market_imports")
             db.execute("DELETE FROM schema_versions WHERE number>=3")
         self.client = TestClient(create_app(self.folder), base_url="http://127.0.0.1:8765")

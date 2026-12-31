@@ -149,15 +149,17 @@ class MarketTests(TestCase):
 
     def test_upgrade_from_050(self):
         with database(self.path, write=True) as db:
+            db.execute("DROP TABLE workspace")
             db.execute("DROP TABLE market_imports")
-            db.execute("DELETE FROM schema_versions WHERE number=4")
+            db.execute("DELETE FROM schema_versions WHERE number>=4")
         self.start()
         (backup,) = self.get("backups")
         self.assertEqual((backup["schema"], backup["reason"]), (3, "upgrade"))
         file = self.folder / "backups" / backup["id"] / "manifest.json"
         backup["app"] = "0.5.0-dev"
         del backup["resources"]["market-v1.json"]
+        del backup["resources"]["open-parts.json"]
         file.write_text(json.dumps(backup), encoding="utf8")
         self.post("restores/apply", self.post("restores/preview", backup))
-        self.assertEqual(self.get("health")["schema_version"], 4)
+        self.assertEqual(self.get("health")["schema_version"], 5)
         self.assertTrue(self.get("market")["bundled"])

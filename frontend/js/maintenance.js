@@ -7,7 +7,7 @@ const reasons = {
   import: '导入前',
 }
 const counts = (v) =>
-  `${v.builds} 份旧机方案 · ${v.lab} 份整机方案 · ${v.plans ?? 0} 份需求单 · ${v.decisions ?? 0} 项选件记录 · 实物 v${v.market ?? 1} · ${v.quotes ?? 0} 条报价`
+  `${v.rigs ?? 0} 份实物方案 · ${v.builds} 份旧机方案 · ${v.lab} 份整机方案 · ${v.plans ?? 0} 份需求单 · ${v.decisions ?? 0} 项选件记录 · 实物 v${v.market ?? 1} · ${v.quotes ?? 0} 条报价`
 export function maintenance(theme) {
   return `<div class="split"><div class="stack">
  <section class="panel box"><div class="section"><h2>${icon('history')}本机备份</h2><button class="btn primary" id="backup">${icon('save', 16)}立即备份</button></div>

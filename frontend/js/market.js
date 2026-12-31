@@ -26,12 +26,13 @@ export function market() {
     heading(
       '硬件库 · 实物型号',
       '选择机箱与前部布局，对照显卡长度和报价。宽度、占槽与供电走线需另查。',
-      link('wiki/gpu', '模拟型号', 'btn soft'),
+      link('rig', '八类实物装机', 'btn primary') +
+        link('wiki/gpu', '模拟型号', 'btn soft'),
     ) + '<div id="market">正在读取实物资料…</div>'
   )
 }
 
-function priceEditor(item, data, onSaved) {
+export function priceEditor(item, data, onSaved) {
   popup(
     '记录单件报价',
     `<p>${esc(item.brand)} · ${esc(item.part)}</p>
@@ -84,7 +85,7 @@ function priceEditor(item, data, onSaved) {
   }
 }
 
-function offers(item, quotes) {
+export function offers(item, quotes) {
   const rows = quotes
     .filter((q) => q.product === item.id)
     .sort((a, b) => b.day.localeCompare(a.day))

@@ -76,6 +76,21 @@ async function test() {
 
     await has('17 个虚构型号')
     await snap('builder-home')
+    await click('main a[href="#rig"]')
+    await has('370 个型号')
+    await has('已知小计', '#realReport')
+    await click('#scores')
+    await has('Blender', '#modal')
+    await click('#modal [data-close]')
+    await click('[data-start="2"]')
+    await has('显卡长度', '#realReport')
+    await snap('builder-real')
+    await click('#saveRig')
+    await has('查看快照')
+    await click('[data-show="0"]')
+    await has('3A 游戏', '#modal')
+    await click('#modal [data-close]')
+    await click('nav a[href="#home"]')
     await click('#search')
     await page.fill('#query', '课程')
     await has('未找到结果', '#modal')
@@ -450,6 +465,7 @@ async function test() {
         home: '#count-cpu',
         foundations: '#needs',
         'decisions/ram': '#choiceForm',
+        rig: '#realReport strong',
         wiki: '#market .market-card',
         'wiki/gpu': '#catalog .box',
         lab: '#labReport .cost',

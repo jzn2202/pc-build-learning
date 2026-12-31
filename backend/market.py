@@ -105,9 +105,14 @@ class Market:
         self.quotes = {q.key(): q for q in p.quotes}
         if len(self.quotes) != len(p.quotes):
             raise ValueError("同一型号和店铺每天只能记录一次报价")
+        from .parts import BASE
+
+        self.skus = {k: v["part"] for k, v in BASE.items()} | {
+            k: v.part for k, v in self.items.items()
+        }
         for q in p.quotes:
             if (
-                q.product not in self.items
+                q.product not in self.skus
                 or q.day > q.source.checked
                 or (q.expires and q.expires < q.day)
             ):
@@ -197,7 +202,7 @@ class Market:
         for k, q in self.quotes.items():
             if k not in old.quotes:
                 changes.append(
-                    f"{self.items[q.product].part} · {q.shop} · {q.day} · ¥{q.fen / 100:.2f} · {q.source.url} · {q.source.location} · 截止 {q.expires or '未指定'}"
+                    f"{self.skus[q.product]} · {q.shop} · {q.day} · ¥{q.fen / 100:.2f} · {q.source.url} · {q.source.location} · 截止 {q.expires or '未指定'}"
                 )
         if not changes:
             raise ValueError("只有版本或顺序变化，无需导入。")
