@@ -80,6 +80,44 @@ class RealTests(TestCase):
         p.update(reused=["gpu"], extras=30)
         self.assertEqual(self.post("real/check", p)["total"], 73000)
 
+    def test_draft_conflict(self):
+        value = self.data["presets"][0]
+
+        def put(key, revision, p):
+            return self.c.put(
+                "/api/v1/desk/" + key,
+                headers=self.headers,
+                json=dict(value=p, revision=revision),
+            )
+
+        self.assertEqual(put("draft/current", 0, value).status_code, 200)
+        self.assertEqual(
+            put("draft/current", 0, self.data["presets"][1]).status_code, 409
+        )
+        self.assertEqual(
+            put("profile/another", 0, self.data["presets"][1]).status_code, 200
+        )
+        self.assertEqual(
+            put("shortlist/current", 0, {"ids": ["invalid"]}).status_code, 422
+        )
+        self.assertEqual(put("rig/foo", 0, {}).status_code, 422)
+        self.connect()
+        self.assertEqual(self.get("desk")["draft"][0]["value"]["name"], value["name"])
+        self.assertEqual(len(self.get("desk")["profile"]), 1)
+
+    def test_locked_search(self):
+        p = self.data["presets"][2]
+        p.update(
+            reused=["cpu", "ram"], locked=["psu", "cooler", "case", "disk", "board"]
+        )
+        r = self.post("real/search", p)
+        self.assertEqual(r["checked"], 68)
+        self.assertTrue(r["options"])
+        self.assertIsNone(r["gap"])
+        self.assertTrue(all(i["kind"] == "gpu" for i in r["options"]))
+        p["locked"].append("gpu")
+        self.assertEqual(self.post("real/search", p)["checked"], 0)
+
     def test_snapshot_recovery(self):
         p = self.data["presets"][0]
         self.post("real/save?digest=old", p, 409)

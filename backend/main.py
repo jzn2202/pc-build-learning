@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from .maintenance import register
 from .rig import register_real
+from .desk import register_desk
 from .recovery import APP_VERSION, Recovery
 from .store import database, initialize
 from .domain import Draft, CPUS, StudyPlan, diagnose
@@ -166,6 +167,7 @@ def create_app(folder: Path, instance=None, port=8765):
 
     register(app, api, recovery)
     register_real(api,path)
+    register_desk(api,path)
     app.include_router(api)
     app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True))
     return app

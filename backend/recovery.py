@@ -16,7 +16,7 @@ from .market import check_history, current_market
 from .domain import Draft, StudyPlan
 from .decisions import SavedDecision
 
-APP_VERSION = "0.6.0-dev"
+APP_VERSION = "0.7.0-dev"
 TABLES = (
     "settings",
     "records",
@@ -53,9 +53,9 @@ LEGACY_TOPICS = {"display", "upgrade", "software", "research", "inspection"}
 
 def resources(version=APP_VERSION):
     files = [DATA / "fields.json", DATA / "teaching.json"]
-    if version in ("0.5.1-dev", APP_VERSION):
+    if version in ("0.5.1-dev", "0.6.0-dev", APP_VERSION):
         files.append(DATA / "market-v1.json")
-    if version == APP_VERSION:
+    if version in ("0.6.0-dev", APP_VERSION):
         files.append(DATA / "open-parts.json")
     result = {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
     if version == "0.3.0":
@@ -118,17 +118,9 @@ def check(db):
             if not isinstance(v["report"]["checks"], list):
                 raise ValueError("方案快照缺少诊断")
     if schema(db) >= 5:
-        from .rig import Plan
+        from .desk import check_workspace
 
-        for kind, raw in db.execute("SELECT kind,payload FROM workspace"):
-            item = json.loads(raw)
-            if kind != "rig" or not isinstance(item, dict):
-                raise ValueError("无效的实物方案记录")
-            plan = Plan.model_validate(item["plan"])
-            if not isinstance(item.get("report"), dict) or set(
-                item["report"]["items"]
-            ) != {k for k, v in plan.parts.items() if v}:
-                raise ValueError("实物快照缺失")
+        check_workspace(db)
     if schema(db) >= 4:
         check_history(db)
     if schema(db) >= 3:
@@ -271,6 +263,7 @@ class Recovery:
                 "0.4.1-dev",
                 "0.5.0-dev",
                 "0.5.1-dev",
+                "0.6.0-dev",
                 APP_VERSION,
             )
         ):

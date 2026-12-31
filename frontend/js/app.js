@@ -245,7 +245,7 @@ async function render() {
   if (key === 'foundations') bindFoundations()
   if (key === 'decisions') bindDecisions()
   if (key === 'compare') bindCompare(val, sub)
-  if (key === 'rig') bindRig()
+  if (key === 'rig') cleanup=bindRig()
   if (key === 'lab')
     bindLab(val === 'plan' ? state.plan : null, val === 'saved' ? sub : null)
   if (key === 'settings') bindMaintenance()

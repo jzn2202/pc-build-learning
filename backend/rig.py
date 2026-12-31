@@ -26,6 +26,7 @@ class Plan(Row):
     locked: list[str] = Field(default_factory=list)
     reason: str = Field(default="", max_length=2000)
     parent: Id | None = None
+    original: str = Field(default="", max_length=4000)
 
 
 def validate(plan, rows):

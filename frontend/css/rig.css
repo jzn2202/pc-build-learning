@@ -1,3 +1,53 @@
+#modal pre {
+  white-space: pre-wrap;
+}
+#modal {
+  overflow-wrap: anywhere;
+}
+#modal select {
+  max-width: 100%;
+}
+#rigPrint {
+  display: none;
+}
+@media print {
+  body:has(#rigPrint) > *:not(#rigPrint) {
+    display: none !important;
+  }
+  body:has(#rigPrint) {
+    background: white;
+    color: black;
+    overflow: visible;
+    display: block;
+  }
+  #rigPrint {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: 11pt;
+  }
+  #rigPrint table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+  #rigPrint td,
+  #rigPrint th {
+    padding: 5px;
+    border: 1px solid #aaa;
+    font-size: 9pt;
+  }
+  #rigPrint th:first-child,
+  #rigPrint th:nth-child(3) {
+    width: 10%;
+  }
+  #rigPrint thead {
+    display: table-header-group;
+  }
+  #rigPrint tr,
+  #rigPrint .real-check {
+    break-inside: avoid;
+  }
+}
 #real,
 .real-pair,
 .real-check {

@@ -196,7 +196,7 @@ export function snapshot(i) {
     `<div class="split"><div class="panel box"><h2>${esc(b.draft.goal)}</h2><p>预算 ¥ ${b.draft.budget} · BIOS ${b.draft.bios || '待核实'}</p><p>${esc(b.draft.reason) || '未填写选件理由'}</p>${items(b.report)}</div><div class="side">${analysis(b.report, b.draft)}</div></div>`
   )
 }
-const models = [
+export const models = [
   [
     ['系统和应用 (GB)', '每台虚拟机 (GB)', '并发虚拟机数量', '额外预留 (GB)'],
     [8, 4, 2, 4],

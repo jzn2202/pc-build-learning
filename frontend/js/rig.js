@@ -88,11 +88,30 @@ export function rig() {
     ) + '<div id="real">正在读取本机目录…</div>'
   )
 }
-export async function bindRig() {
+import {
+  rigTools,
+  toolbar,
+  draftWriter,
+  printReport,
+  decode,
+} from './rigtools.js'
+export function bindRig() {
+  let writer
+  const ready = initialize((w) => (writer = w))
+  return async () => {
+    await ready
+    await writer?.flush()
+  }
+}
+async function initialize(setWriter) {
   const root = $('#real')
   try {
     const data = await api('real')
     let market = await api('market')
+    const desk = await api('desk')
+    const writer = draftWriter(desk, root)
+    setWriter(writer)
+    const actions = rigTools(data, desk, () => plan, start)
     if (!root.isConnected) return
     const { items, kinds, presets } = data
     let plan,
@@ -104,7 +123,14 @@ export async function bindRig() {
         .filter(
           (i) =>
             i.id === plan.parts[k] ||
-            JSON.stringify(i).toLowerCase().includes(filter.toLowerCase()),
+            [i.name, i.part, i.brand, JSON.stringify(i.spec)]
+              .join(' ')
+              .normalize('NFKC')
+              .toLowerCase()
+              .replaceAll(' ', '')
+              .includes(
+                filter.normalize('NFKC').toLowerCase().replaceAll(' ', ''),
+              ),
         )
         .map((i) =>
           option(i.id, i.name + ' · ' + i.part, plan.parts[k] === i.id),
@@ -112,7 +138,7 @@ export async function bindRig() {
         .join('')
     function draw() {
       root.innerHTML = `<div class="real-tabs">${presets.map((v, k) => `<button class="btn ${plan.name === v.name ? 'primary' : 'soft'}" data-start="${k}">${v.name}</button>`).join('')}</div>
- <div class="real-columns"><div class="stack">
+ ${toolbar()}<div class="real-columns"><div class="stack">
  <section class="panel box"><div class="section"><h2>用途与预算</h2><button class="more" id="scores">同组实测 ↗</button></div>
  <div class="real-fields">${[
    ['name', '方案名'],
@@ -140,17 +166,17 @@ export async function bindRig() {
  ${Object.entries(kinds)
    .map(
      ([k, title]) =>
-       `<div class="real-row"><div class="real-pair"><b>${title} · ${byKind(k).length}</b><button class="more" data-spec="${k}">规格与来源</button></div><select aria-label="${title}" data-kind="${k}">${list(k)}</select><div class="real-flags"><label><input type="checkbox" data-reuse="${k}" ${plan.reused.includes(k) ? 'checked' : ''}> 复用</label><label><input type="checkbox" data-lock="${k}" ${plan.locked.includes(k) ? 'checked' : ''}> 锁定</label><button class="more" data-price="${k}">记报价</button><span id="price-${k}"></span></div></div>`,
+       `<div class="real-row"><div class="real-pair"><b>${title} · ${byKind(k).length}</b><button class="more" data-spec="${k}">规格与来源</button></div><select aria-label="${title}" data-kind="${k}">${list(k)}</select><div class="real-flags"><label><input type="checkbox" data-reuse="${k}" ${plan.reused.includes(k) ? 'checked' : ''}> 复用</label><label><input type="checkbox" data-lock="${k}" ${plan.locked.includes(k) ? 'checked' : ''}> 锁定</label><button class="more" data-pick="${k}">暂存候选</button><button class="more" data-price="${k}">记报价</button><span id="price-${k}"></span></div></div>`,
    )
    .join('')}
  <label>选择理由<textarea data-prop="reason" maxlength="2000">${esc(plan.reason)}</textarea></label>
  <div class="actions"><button id="saveRig" class="btn primary">保存实物方案</button>${link('settings', '管理资料')}</div></section>
- <section class="panel box" id="realHistory"><h2>实物方案记录</h2>${data.history.map((v, n) => `<div class="real-row"><b>${esc(v.value.plan.name)}</b> · ${fmt(v.value.report.total)}<div class="actions"><button class="btn" data-show="${n}">查看快照</button><button class="btn" data-copy="${n}">复制修改</button></div></div>`).join('') || '<p>保存后在这里查看</p>'}</section></div>
+ <section class="panel box" id="realHistory"><h2>实物方案记录</h2>${data.history.map((v, n) => `<div class="real-row"><b>${esc(v.value.plan.name)}</b> · ${fmt(v.value.report.total)}<div class="actions"><button class="btn" data-show="${n}">查看快照</button><button class="btn" data-print="${n}">打印</button><button class="btn" data-copy="${n}">复制修改</button></div></div>`).join('') || '<p>保存后在这里查看</p>'}</section></div>
  <aside class="panel box real-report"><h2>装机检查</h2><div id="realReport" aria-live="polite"></div></aside></div>
  <p>目录选编自 ${esc(data.credit)} · ${ref(data.license, 'CC BY-NC-SA 4.0')} · 非商业用途 · 已筛选、规范化，剔除图片和报价。厂商核对字段另列。</p>`
       refresh()
     }
-    function start(template) {
+    function start(template, initial = false) {
       plan = {
         layout: 'fan',
         trays: 1,
@@ -162,6 +188,9 @@ export async function bindRig() {
         ...structuredClone(template),
       }
       draw()
+      if (!initial) writer.save(plan)
+      else if (desk.draft.length)
+        $('#draftStatus').textContent = '已恢复本机草稿'
     }
     async function refresh() {
       const id = ++seq
@@ -200,11 +229,16 @@ export async function bindRig() {
         plan[a] = plan[a].filter((k) => k !== (reuse || lock))
         if (t.checked) plan[a].push(reuse || lock)
       } else return
+      writer.save(plan)
       refresh()
     }
     root.onclick = async (e) => {
       const t = e.target.closest('button')
       if (!t) return
+      if (Object.hasOwn(actions, t.id)) return actions[t.id]()
+      if (t.dataset.pick) return actions.toggle(plan.parts[t.dataset.pick])
+      if (t.dataset.print != null)
+        return printReport(data.history[t.dataset.print], data)
       const { start: n, spec, show, copy } = t.dataset
       if (n != null) start(presets[n])
       if (t.dataset.price) {
@@ -219,7 +253,14 @@ export async function bindRig() {
       }
       if (spec) {
         const i = items[plan.parts[spec]]
-        popup('产品资料', i ? facts(i) : '未安装独显')
+        popup(
+          '产品资料',
+          i ? facts(i) + decode(i) + offers(i, market.quotes) : '未安装独显',
+        )
+        const quote = $('#modal [data-quote]')
+        if (quote)
+          quote.onclick = () =>
+            root.querySelector('[data-price="' + spec + '"]').click()
       }
       if (copy != null) {
         const r = data.history[copy]
@@ -230,7 +271,7 @@ export async function bindRig() {
         const { plan: v, report: r } = data.history[show].value
         popup(
           '保存时的实物方案',
-          `<h3>${esc(v.name)}</h3><p>${esc(v.goal)} · ${esc(v.reason)}</p>${Object.values(
+          `<h3>${esc(v.name)}</h3><p>${esc(v.goal)} · ${esc(v.reason)}</p><pre>${esc(v.original)}</pre>${Object.values(
             r.items,
           )
             .map(
@@ -275,7 +316,7 @@ export async function bindRig() {
         }
       }
     }
-    start(presets[0])
+    start(desk.draft[0]?.value || presets[0], true)
   } catch (e) {
     root.textContent = e.message
   }

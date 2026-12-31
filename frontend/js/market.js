@@ -89,12 +89,25 @@ export function offers(item, quotes) {
   const rows = quotes
     .filter((q) => q.product === item.id)
     .sort((a, b) => b.day.localeCompare(a.day))
+  const groups = new Map()
+  for (const q of rows) {
+    const key = JSON.stringify([q.shop, q.source.location])
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(q)
+  }
+  const trends = [...groups.values()]
+    .filter((v) => v.length > 1)
+    .map((v) => {
+      const values = v.map((q) => q.fen)
+      return `<p>${esc(v[0].shop)} · ${esc(v[0].source.location)} · 同条件记录最低 ${money(Math.min(...values))} · 最近变动 ${money(values[0] - values[1])}</p>`
+    })
+    .join('')
   const active = rows.filter((q) => q.active).map((q) => q.fen)
   const value = active.length
     ? '有效最低价 ' + money(Math.min(...active))
     : '暂无有效报价'
   return `<div class="market-offer"><span>${value}</span><button class="more" data-quote="${item.id}">+ 记报价</button></div>
-  ${rows.length ? `<details><summary>查看 ${rows.length} 条报价</summary>${rows.map((q) => `<p>${q.active ? '有效' : '历史'} · ${q.day} · ${esc(q.shop)} · ${money(q.fen)}${q.expires ? ' · 截止 ' + q.expires : ''}<br>${source(q.source)}</p>`).join('')}</details>` : ''}`
+  ${rows.length ? `<details><summary>查看 ${rows.length} 条报价</summary>${trends}${rows.map((q) => `<p>${q.active ? '有效' : '历史'} · ${q.day} · ${esc(q.shop)} · ${money(q.fen)}${q.expires ? ' · 截止 ' + q.expires : ''}<br>${source(q.source)}</p>`).join('')}</details>` : ''}`
 }
 
 function gpuCard(gpu, limit, data) {
