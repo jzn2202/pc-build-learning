@@ -89,11 +89,12 @@ export async function api(path, method = 'GET', body) {
     res = await fetch('/api/v1/' + path, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        'Content-Type':
+          body instanceof Blob ? 'application/zip' : 'application/json',
         'X-Generation': state.generation || '',
       },
       body:
-        typeof body === 'string'
+        typeof body === 'string' || body instanceof Blob
           ? body
           : body
             ? JSON.stringify(body)

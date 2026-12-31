@@ -25,7 +25,8 @@ export function dashboard(all) {
       heading(
         '我的方案',
         '按保存时间查看整机配置和旧机升级记录。',
-        link('rig', '实物方案', 'btn soft') +
+        link('devices', '我的设备', 'btn soft') +
+          link('rig', '实物方案', 'btn soft') +
           link('lab', '新建方案', 'btn primary'),
       ) +
       '<section class="panel box">' +

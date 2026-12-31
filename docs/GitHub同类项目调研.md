@@ -17,8 +17,8 @@
 
 | 维护问题 | 可查阅的实现 | 适用于本项目的决定 |
 | --- | --- | --- |
-| 数据更新后怎样发现预设变化 | [georgederick/pc-builder](https://github.com/georgederick/pc-builder) 的[遍历预设整机做检查](https://github.com/georgederick/pc-builder/blob/15b712f0a927e7d376014de2600c67618550367f/scripts/verify.ts)与[打印视图](https://github.com/georgederick/pc-builder/blob/15b712f0a927e7d376014de2600c67618550367f/src/pages/PrintView.tsx) | R14 导入前复查预期结果，包含故意保留的冲突。R13 打印指定版本仍属规划 |
-| 怎样防止导入后找不回原案 | [ZyangCHN/NeoBuild](https://github.com/ZyangCHN/NeoBuild) 的[确认导入前先预览](https://github.com/ZyangCHN/NeoBuild/blob/de72f58b0704a94263a2c9f186caaef1fa9f21c7/src/components/build/ImportDialog.tsx)与[复制方案和汇总费用](https://github.com/ZyangCHN/NeoBuild/blob/de72f58b0704a94263a2c9f186caaef1fa9f21c7/src/lib/store.ts) | R11 规划逐行确认中文配置，R13 复评另存。不能将分享链接导入视作中文清单识别 |
+| 数据更新后怎样发现预设变化 | [georgederick/pc-builder](https://github.com/georgederick/pc-builder) 的[遍历预设整机做检查](https://github.com/georgederick/pc-builder/blob/15b712f0a927e7d376014de2600c67618550367f/scripts/verify.ts)与[打印视图](https://github.com/georgederick/pc-builder/blob/15b712f0a927e7d376014de2600c67618550367f/src/pages/PrintView.tsx) | R14 导入前复查预期结果，包含故意保留的冲突。R13 已支持打印指定实物快照 |
+| 怎样防止导入后找不回原案 | [ZyangCHN/NeoBuild](https://github.com/ZyangCHN/NeoBuild) 的[确认导入前先预览](https://github.com/ZyangCHN/NeoBuild/blob/de72f58b0704a94263a2c9f186caaef1fa9f21c7/src/components/build/ImportDialog.tsx)与[复制方案和汇总费用](https://github.com/ZyangCHN/NeoBuild/blob/de72f58b0704a94263a2c9f186caaef1fa9f21c7/src/lib/store.ts) | R11 逐行确认中文配置，R13 复评另存。不能将分享链接导入视作中文清单识别 |
 | 怎样区分同名修订和渠道商品 | [buildcores/buildcores-open-db](https://github.com/buildcores/buildcores-open-db) 的[稳定记录 ID、厂商料号和渠道标识](https://github.com/buildcores/buildcores-open-db/blob/7c3957f65455f6b6cbdaff3e1d40814add60c616/docs/DATA_MODEL.md) | R07、R14 分开记录成品、来源和报价。不能由同名商品推断相同尺寸或在售价格 |
 | 如何保留更正依据 | [iBlessi/pc-builder-parts](https://github.com/iBlessi/pc-builder-parts) 的[版本元数据与纠错记录](https://github.com/iBlessi/pc-builder-parts/blob/bf3a2c62b9fd1354c6e4425d35ad0d327d9f6304/pc-builder-parts.json) | R08、R14 留下旧值、来源、日期和修正原因。T10 保证历史快照仍能按原资料导出 |
 

@@ -4,6 +4,7 @@ from collections import OrderedDict
 import secrets
 import sqlite3
 import time
+from .recovery import TRANSFER_LIMIT
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse, Response
@@ -368,6 +369,39 @@ def register(app, api, recovery):
     def restore(obj: Confirmation):
         data, _ = consume("restore", obj)
         generation, backup_id = recovery.restore(data)
+        app.state.generation = generation
+        tickets.clear()
+        return dict(backup=backup_id)
+
+    @api.get("/backups/{key}/transfer")
+    def download(key: str):
+        return Response(
+            recovery.download(key),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="pc-build-{key}.zip"'
+            },
+        )
+
+    @api.post("/transfers/preview")
+    async def transfer_preview(request: Request):
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > TRANSFER_LIMIT:
+                raise HTTPException(413, "迁移文件不能超过 64 MB")
+            body.extend(chunk)
+        with recovery.unpack(body) as (key, folder):
+            data = recovery.preview(key, folder)
+        for token in list(tickets):
+            if tickets[token][0] == "transfer":
+                del tickets[token]
+        return issue("transfer", data, body)
+
+    @api.post("/transfers/apply")
+    def transfer_apply(obj: Confirmation):
+        data, body = consume("transfer", obj)
+        with recovery.unpack(body) as (_, folder):
+            generation, backup_id = recovery.restore(data, folder)
         app.state.generation = generation
         tickets.clear()
         return dict(backup=backup_id)

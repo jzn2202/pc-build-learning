@@ -16,7 +16,13 @@ from .market import check_history, current_market
 from .domain import Draft, StudyPlan
 from .decisions import SavedDecision
 
-APP_VERSION = "0.7.0-dev"
+from io import BytesIO
+from zipfile import BadZipFile, ZipFile, ZIP_STORED
+import re
+
+APP_VERSION = "0.8.0-dev"
+TRANSFER_LIMIT = 64 * 1024 * 1024
+FILES = ("manifest.json", "snapshot.sqlite3")
 TABLES = (
     "settings",
     "records",
@@ -53,9 +59,9 @@ LEGACY_TOPICS = {"display", "upgrade", "software", "research", "inspection"}
 
 def resources(version=APP_VERSION):
     files = [DATA / "fields.json", DATA / "teaching.json"]
-    if version in ("0.5.1-dev", "0.6.0-dev", APP_VERSION):
+    if version in ("0.5.1-dev", "0.6.0-dev", "0.7.0-dev", APP_VERSION):
         files.append(DATA / "market-v1.json")
-    if version in ("0.6.0-dev", APP_VERSION):
+    if version in ("0.6.0-dev", "0.7.0-dev", APP_VERSION):
         files.append(DATA / "open-parts.json")
     result = {f.name: sha256(f.read_text("utf8").encode()).hexdigest() for f in files}
     if version == "0.3.0":
@@ -140,7 +146,19 @@ def summary(db):
     if schema(db) == 1:
         return dict(plans=0, decisions=0, builds=0, lab=0, catalog=0)
     market = current_market(db).pack if schema(db) >= 4 else None
+    totals = {}
+    if schema(db) >= 5:
+        totals = dict(db.execute("SELECT kind,count(*) FROM workspace GROUP BY kind"))
+        saved = db.execute(
+            "SELECT payload FROM workspace WHERE kind='favorites'"
+        ).fetchone()
+        totals["favorites"] = len(json.loads(saved[0])["ids"]) if saved else 0
     return dict(
+        devices=totals.get("device", 0),
+        favorites=totals.get("favorites", 0),
+        overrides=totals.get("override", 0),
+        profiles=totals.get("profile", 0),
+        cards=totals.get("card", 0),
         rigs=db.execute("SELECT count(*) FROM workspace WHERE kind='rig'").fetchone()[0]
         if schema(db) >= 5
         else 0,
@@ -217,7 +235,13 @@ class Recovery:
 
     def list(self):
         result = []
-        for f in self.folder.glob("*/manifest.json"):
+        for directory in self.folder.iterdir():
+            if (
+                not re.fullmatch("[0-9a-f]{32}", directory.name)
+                or not directory.is_dir()
+            ):
+                continue
+            f = directory / "manifest.json"
             try:
                 data = json.loads(f.read_text("utf8"))
                 if (
@@ -230,24 +254,34 @@ class Recovery:
                     )
                 ):
                     result.append(data)
-            except (OSError, ValueError, TypeError, KeyError):
-                continue
+                    continue
+            except (OSError, ValueError, TypeError, KeyError, RecursionError):
+                pass
+            result.append(dict(id=directory.name, created="", damaged=True))
         return sorted(result, key=lambda v: v["created"], reverse=True)
 
     @contextmanager
-    def verified(self, key):
-        directory = self.folder / key
+    def verified(self, key, folder=None):
+        folder = folder or self.folder
+        directory = folder / key
         if not (
             len(key) == 32
             and all(c in "0123456789abcdef" for c in key)
-            and directory.resolve().parent == self.folder.resolve()
+            and directory.resolve().parent == folder.resolve()
         ):
             raise ValueError("无效的备份编号")
-        meta = json.loads((directory / "manifest.json").read_text("utf8"))
+        try:
+            meta = json.loads((directory / "manifest.json").read_text("utf8"))
+        except (OSError, ValueError) as exc:
+            raise ValueError(
+                "备份清单损坏或缺失，请从原机重新复制完整备份目录。"
+            ) from exc
         src = directory / "snapshot.sqlite3"
         legacy = isinstance(meta, dict) and meta.get("app") == "0.3.0"
-        if not isinstance(meta, dict) or meta.get("resources") != resources(
-            meta.get("app")
+        if (
+            not isinstance(meta, dict)
+            or not {"id", "schema", "content", "app", "size", "sha256"}.issubset(meta)
+            or meta.get("resources") != resources(meta.get("app"))
         ):
             raise ValueError("备份清单或示例包版本不匹配，请核对原始程序文件。")
         if (
@@ -264,6 +298,7 @@ class Recovery:
                 "0.5.0-dev",
                 "0.5.1-dev",
                 "0.6.0-dev",
+                "0.7.0-dev",
                 APP_VERSION,
             )
         ):
@@ -282,11 +317,88 @@ class Recovery:
             except RuntimeError as exc:
                 raise ValueError("备份结构不兼容，请使用对应程序版本。") from exc
             with database(copy) as db:
+                if folder != self.folder:
+                    with database(self.path) as current_db:
+                        for table in TABLES:
+                            columns = f"PRAGMA table_info({table})"
+                            if list(db.execute(columns)) != list(
+                                current_db.execute(columns)
+                            ):
+                                raise ValueError(
+                                    "迁移数据表结构不匹配，请核对原机与本机程序版本。"
+                                )
                 check(db)
                 yield db, meta
 
-    def preview(self, key):
-        with self.verified(key) as (source, meta), database(self.path) as db:
+    def download(self, key):
+        with self.verified(key):
+            folder = self.folder / key
+            if (
+                sum((folder / file).stat().st_size for file in FILES)
+                > TRANSFER_LIMIT - 1024
+            ):
+                raise ValueError("迁移包超过 64 MB，请保留原始备份并使用备份目录迁移。")
+            stream = BytesIO()
+            with ZipFile(stream, "w") as pack:
+                for name in FILES:
+                    pack.write(folder / name, name)
+            return stream.getvalue()
+
+    @contextmanager
+    def unpack(self, body):
+        with TemporaryDirectory(dir=self.path.parent) as tmp:
+            try:
+                with ZipFile(BytesIO(body)) as pack:
+                    if (
+                        sorted(pack.namelist()) != list(FILES)
+                        or any(
+                            i.compress_type != ZIP_STORED
+                            or i.file_size != i.compress_size
+                            or i.flag_bits & 1
+                            for i in pack.infolist()
+                        )
+                        or pack.getinfo(FILES[0]).file_size > 65536
+                        or sum(i.file_size for i in pack.infolist()) > TRANSFER_LIMIT
+                    ):
+                        raise ValueError(
+                            "应选择本程序原样导出的迁移 ZIP，请勿重压或添加文件。"
+                        )
+                    manifest = pack.read(FILES[0])
+                    meta = json.loads(manifest)
+                    key = meta["id"]
+                    if not re.fullmatch("[0-9a-f]{32}", key):
+                        raise ValueError("备份编号不正确，请从原机重新导出。")
+                    folder = Path(tmp) / key
+                    folder.mkdir()
+                    (folder / FILES[0]).write_bytes(manifest)
+                    (folder / FILES[1]).write_bytes(pack.read(FILES[1]))
+            except (
+                BadZipFile,
+                KeyError,
+                TypeError,
+                RuntimeError,
+                UnicodeError,
+                json.JSONDecodeError,
+                EOFError,
+            ) as exc:
+                raise ValueError(
+                    "迁移包损坏或清单不全，请从原机重新导出完整 ZIP。"
+                ) from exc
+            try:
+                yield key, Path(tmp)
+            except (
+                sqlite3.DatabaseError,
+                KeyError,
+                TypeError,
+                AttributeError,
+                IndexError,
+            ) as exc:
+                raise ValueError(
+                    "迁移数据库或记录不完整，请重新导出或改选其他备份。"
+                ) from exc
+
+    def preview(self, key, folder=None):
+        with self.verified(key, folder) as (source, meta), database(self.path) as db:
             return dict(
                 id=key,
                 sha256=meta["sha256"],
@@ -295,8 +407,8 @@ class Recovery:
                 after=summary(source),
             )
 
-    def restore(self, ticket):
-        with self.verified(ticket["id"]) as (source, meta):
+    def restore(self, ticket, folder=None):
+        with self.verified(ticket["id"], folder) as (source, meta):
             if meta["sha256"] != ticket["sha256"]:
                 raise ValueError("目标备份已改变，请重新预检。")
             with database(self.path) as db:

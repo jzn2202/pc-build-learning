@@ -1,3 +1,4 @@
+import { devices, bindDevices } from './devices.js'
 import { rig, bindRig } from './rig.js'
 import { lab, bindLab } from './lab.js'
 import { foundations, bindFoundations } from './foundations.js'
@@ -92,6 +93,7 @@ function search() {
       '硬件库',
       '显卡 机箱 净空 报价',
     ],
+    ['devices', '我的设备', 'pc-case', '我的方案', '验机 配件 收藏 换件 修订'],
     ['rig', '实物装机', 'pc-case', '装机工作台', '真实 选配 预算 硬件 价格'],
     ['bench', '旧机升级', 'cpu', '装机工作台', 'CPU BIOS 插槽 固件'],
     ...kinds.map((k, i) => [
@@ -188,6 +190,10 @@ let renderId = 0
 async function render() {
   const id = ++renderId
   const pending = cleanup?.()
+  if (pending === false) {
+    history.replaceState(null, '', '#devices')
+    return
+  }
   if (pending) await pending
   if (id !== renderId) return
   cleanup = null
@@ -200,6 +206,7 @@ async function render() {
     foundations,
     decisions,
     lab,
+    devices,
     rig,
     bench,
     saved: snapshot,
@@ -222,6 +229,7 @@ async function render() {
   state.current = kinds.includes(val) ? val : 'cpu'
   active =
     {
+      devices: 'builds',
       rig: 'lab',
       bench: 'lab',
       compare: 'builds',
@@ -245,7 +253,8 @@ async function render() {
   if (key === 'foundations') bindFoundations()
   if (key === 'decisions') bindDecisions()
   if (key === 'compare') bindCompare(val, sub)
-  if (key === 'rig') cleanup=bindRig()
+  if (key === 'devices') cleanup = bindDevices()
+  if (key === 'rig') cleanup = bindRig()
   if (key === 'lab')
     bindLab(val === 'plan' ? state.plan : null, val === 'saved' ? sub : null)
   if (key === 'settings') bindMaintenance()

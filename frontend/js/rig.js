@@ -8,7 +8,8 @@ export const ref = (url, label) =>
     ? `<a class="more" target="_blank" rel="noopener noreferrer" href="${esc(url)}">${esc(label)} ↗</a>`
     : ''
 import { priceEditor, offers } from './market.js'
-const labels = {
+import { toggleFavorite, correction } from './devices.js'
+export const labels = {
   arch: '架构',
   socket: '插槽',
   core: '核心',
@@ -136,6 +137,15 @@ async function initialize(setWriter) {
           option(i.id, i.name + ' · ' + i.part, plan.parts[k] === i.id),
         )
         .join('')
+    function favorites() {
+      for (const b of root.querySelectorAll('[data-favorite]')) {
+        const id = plan.parts[b.dataset.favorite]
+        b.disabled = !id
+        b.textContent = desk.favorites[0]?.value.ids.includes(id)
+          ? '取消收藏'
+          : '收藏'
+      }
+    }
     function draw() {
       root.innerHTML = `<div class="real-tabs">${presets.map((v, k) => `<button class="btn ${plan.name === v.name ? 'primary' : 'soft'}" data-start="${k}">${v.name}</button>`).join('')}</div>
  ${toolbar()}<div class="real-columns"><div class="stack">
@@ -166,12 +176,12 @@ async function initialize(setWriter) {
  ${Object.entries(kinds)
    .map(
      ([k, title]) =>
-       `<div class="real-row"><div class="real-pair"><b>${title} · ${byKind(k).length}</b><button class="more" data-spec="${k}">规格与来源</button></div><select aria-label="${title}" data-kind="${k}">${list(k)}</select><div class="real-flags"><label><input type="checkbox" data-reuse="${k}" ${plan.reused.includes(k) ? 'checked' : ''}> 复用</label><label><input type="checkbox" data-lock="${k}" ${plan.locked.includes(k) ? 'checked' : ''}> 锁定</label><button class="more" data-pick="${k}">暂存候选</button><button class="more" data-price="${k}">记报价</button><span id="price-${k}"></span></div></div>`,
+       `<div class="real-row"><div class="real-pair"><b>${title} · ${byKind(k).length}</b><button class="more" data-spec="${k}">规格与来源</button></div><select aria-label="${title}" data-kind="${k}">${list(k)}</select><div class="real-flags"><label><input type="checkbox" data-reuse="${k}" ${plan.reused.includes(k) ? 'checked' : ''}> 复用</label><label><input type="checkbox" data-lock="${k}" ${plan.locked.includes(k) ? 'checked' : ''}> 锁定</label><button class="more" data-favorite="${k}">收藏</button><button class="more" data-pick="${k}">暂存候选</button><button class="more" data-price="${k}">记报价</button><span id="price-${k}"></span></div></div>`,
    )
    .join('')}
  <label>选择理由<textarea data-prop="reason" maxlength="2000">${esc(plan.reason)}</textarea></label>
  <div class="actions"><button id="saveRig" class="btn primary">保存实物方案</button>${link('settings', '管理资料')}</div></section>
- <section class="panel box" id="realHistory"><h2>实物方案记录</h2>${data.history.map((v, n) => `<div class="real-row"><b>${esc(v.value.plan.name)}</b> · ${fmt(v.value.report.total)}<div class="actions"><button class="btn" data-show="${n}">查看快照</button><button class="btn" data-print="${n}">打印</button><button class="btn" data-copy="${n}">复制修改</button></div></div>`).join('') || '<p>保存后在这里查看</p>'}</section></div>
+ <section class="panel box" id="realHistory"><h2>实物方案记录</h2>${data.history.map((v, n) => `<div class="real-row"><b>${esc(v.value.plan.name)}</b> · ${fmt(v.value.report.total)}<small> · ${esc(v.id.slice(-8))} ${v.value.plan.parent ? ' ← ' + esc(v.value.plan.parent.slice(-8)) : ''}</small><div class="actions"><button class="btn" data-show="${n}">查看快照</button><button class="btn" data-print="${n}">打印</button><button class="btn" data-copy="${n}">复制修改</button></div></div>`).join('') || '<p>保存后在这里查看</p>'}</section></div>
  <aside class="panel box real-report"><h2>装机检查</h2><div id="realReport" aria-live="polite"></div></aside></div>
  <p>目录选编自 ${esc(data.credit)} · ${ref(data.license, 'CC BY-NC-SA 4.0')} · 非商业用途 · 已筛选、规范化，剔除图片和报价。厂商核对字段另列。</p>`
       refresh()
@@ -193,6 +203,7 @@ async function initialize(setWriter) {
         $('#draftStatus').textContent = '已恢复本机草稿'
     }
     async function refresh() {
+      favorites()
       const id = ++seq
       const out = $('#realReport')
       out.textContent = '正在核对…'
@@ -236,6 +247,10 @@ async function initialize(setWriter) {
       const t = e.target.closest('button')
       if (!t) return
       if (Object.hasOwn(actions, t.id)) return actions[t.id]()
+      if (t.dataset.favorite) {
+        await toggleFavorite(desk, plan.parts[t.dataset.favorite])
+        return favorites()
+      }
       if (t.dataset.pick) return actions.toggle(plan.parts[t.dataset.pick])
       if (t.dataset.print != null)
         return printReport(data.history[t.dataset.print], data)
@@ -255,7 +270,12 @@ async function initialize(setWriter) {
         const i = items[plan.parts[spec]]
         popup(
           '产品资料',
-          i ? facts(i) + decode(i) + offers(i, market.quotes) : '未安装独显',
+          i
+            ? correction(desk, i) +
+                facts(i) +
+                decode(i) +
+                offers(i, market.quotes)
+            : '未安装独显',
         )
         const quote = $('#modal [data-quote]')
         if (quote)

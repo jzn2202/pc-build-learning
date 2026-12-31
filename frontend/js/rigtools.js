@@ -32,7 +32,7 @@ export function draftWriter(desk, root) {
   return { save, flush: () => queue }
 }
 export const toolbar = () =>
-  '<section class="panel box real-tabs"><button class="btn soft" id="profiles">需求档案</button><button class="btn soft" id="parseList">识别配置单</button><button class="btn soft" id="shortlist">候选与调查</button><button class="btn soft" id="optimizer">换件建议</button><button class="btn soft" id="realCalc">联动计算</button><button class="btn soft" id="compareReal">比较方案</button><small id="draftStatus" role="status">修改后自动保存</small></section>'
+  '<section class="panel box real-tabs"><button class="btn soft" id="profiles">需求档案</button><button class="btn soft" id="parseList">识别配置单</button><button class="btn soft" id="shortlist">候选与调查</button><button class="btn soft" id="optimizer">换件建议</button><button class="btn soft" id="realCalc">联动计算</button><button class="btn soft" id="compareReal">比较方案</button><a class="btn" href="#devices">我的设备</a><small id="draftStatus" role="status">修改后自动保存</small></section>'
 export function rigTools(data, desk, getPlan, start) {
   const { items, kinds } = data
   const modal = $('#modal')

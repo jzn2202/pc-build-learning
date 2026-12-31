@@ -117,6 +117,23 @@
 .real-flags span {
   margin-left: auto;
 }
+#devices {
+  overflow-wrap: anywhere;
+}
+#devices .task {
+  margin: 12px 0;
+}
+#devices .stack {
+  min-width: 0;
+}
+#devices .btn {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#devices select {
+  max-width: 100%;
+}
+#devices :is(input, select, textarea):not([type='checkbox']),
 #real :is(input, select, textarea):not([type='checkbox']),
 .real-fields :is(input, select, textarea):not([type='checkbox']) {
   min-width: 0;
@@ -127,10 +144,12 @@
   border-radius: 9px;
   margin: 6px 0;
 }
+#devices label,
 #real label {
   font-size: 14px;
   display: block;
 }
+#devices input[type='checkbox'],
 #real input[type='checkbox'] {
   display: inline;
   width: 16px;
